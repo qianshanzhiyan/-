@@ -1,0 +1,15 @@
+<!-- templates/create_course.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">创建课程</h2>
+<form method="POST">
+    {% csrf_token %}
+    <div style="max-width:600px;">
+        {{ form.as_p }}
+    </div>
+    <div style="margin-top:24px; display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">确认创建</button>
+        <a href="{% url 'teacher_dashboard' %}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+{% endblock %}

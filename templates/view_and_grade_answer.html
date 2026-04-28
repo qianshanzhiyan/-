@@ -1,0 +1,705 @@
+<!-- users/templates/view_and_grade_answer.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div id="grading-keyboard-scope"
+     data-course-id="{{ course.CourseID }}"
+     data-question-id="{{ question.QuestionID }}"
+     data-max-score="{{ grading_max_score|default:200 }}"
+     {% if next_ungraded_id %}data-next-ungraded-id="{{ next_ungraded_id }}"{% endif %}
+     {% if prev_ungraded_id %}data-prev-ungraded-id="{{ prev_ungraded_id }}"{% endif %}>
+<style>
+    /* —— 物理三栏：导航 | 答卷 | 评分 —— */
+    .grading-top-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+    .grading-3col {
+        display: grid;
+        grid-template-columns: 236px minmax(360px, 1fr) minmax(300px, 400px);
+        gap: 12px;
+        align-items: stretch;
+        min-height: min(calc(100vh - 120px), 920px);
+    }
+    .grading-nav-col {
+        position: sticky;
+        top: 52px;
+        align-self: start;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        padding: 12px 14px;
+        margin-bottom: 0 !important;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #fafbfc 0%, #f4f6fb 100%);
+        box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
+    }
+    .grading-nav-title {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0 0 8px 0;
+        color: #0f172a;
+        letter-spacing: 0.02em;
+    }
+    .grading-nav-col .soft-block {
+        margin-bottom: 10px !important;
+        font-size: 12px !important;
+        line-height: 1.45;
+    }
+    .grading-nav-progress { margin-bottom: 0 !important; }
+    .grading-nav-seq {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px dashed #cbd5e1;
+        flex-direction: column;
+        align-items: stretch !important;
+    }
+    .grading-nav-seq .btn { width: 100%; text-align: center; }
+    .grading-answer-col,
+    .grading-score-col {
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        min-width: 0;
+        padding-right: 2px;
+    }
+    .grading-answer-col .panel-card,
+    .grading-score-col .panel-card { margin-bottom: 12px; }
+    @media (max-width: 1199px) {
+        .grading-3col {
+            grid-template-columns: 1fr;
+        }
+        .grading-nav-col {
+            position: relative;
+            top: 0;
+            max-height: none;
+        }
+        .grading-answer-col,
+        .grading-score-col {
+            max-height: none;
+        }
+        .grading-nav-seq { flex-direction: row; flex-wrap: wrap; }
+        .grading-nav-seq .btn { width: auto; }
+    }
+    #grading-workbench[data-workbench-mode="fullscreen"] #grade-workspace {
+        position: fixed;
+        inset: 58px 10px 10px 10px;
+        z-index: 1300;
+        background: #f7f7fc;
+        overflow: auto;
+        padding: 12px;
+        border: 1px solid #dfe5f2;
+        border-radius: 10px;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.16);
+    }
+    #grading-workbench[data-workbench-mode="fullscreen"] .grading-3col {
+        min-height: calc(100vh - 120px);
+        grid-template-columns: 200px minmax(300px, 1fr) minmax(260px, 360px);
+    }
+    #grading-workbench[data-workbench-mode="fullscreen"] .grading-answer-image {
+        max-height: calc(100vh - 200px) !important;
+        width: auto !important;
+        object-fit: contain;
+        display: block;
+        margin: 0 auto;
+    }
+    #grading-workbench[data-workbench-mode="fullscreen"][data-image-focus="1"] .grading-3col {
+        grid-template-columns: 200px 1fr;
+    }
+    #grading-workbench[data-workbench-mode="fullscreen"][data-image-focus="1"] .grading-score-col {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="fullscreen"][data-image-focus="1"] .grading-answer-image {
+        max-height: calc(100vh - 160px) !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #grade-workspace {
+        position: fixed;
+        inset: 58px 10px 10px 10px;
+        z-index: 1450;
+        background: #f7f7fc;
+        overflow: auto;
+        padding: 12px;
+        border: 1px solid #dfe5f2;
+        border-radius: 10px;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.16);
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] .grading-3col {
+        grid-template-columns: 1fr !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] .grading-nav-col {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] .grading-score-col > *:not(#teacher-grading-panel) {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #grading-question-panel {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #student-answer-panel {
+        max-height: calc(100vh - 120px);
+        overflow: auto;
+        margin-bottom: 0 !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #student-answer-panel pre.scroll-pre,
+    #grading-workbench[data-workbench-mode="photo-zoom"] #student-answer-panel > p.muted-note {
+        display: none;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #student-answer-panel > h4.section-title,
+    #grading-workbench[data-workbench-mode="photo-zoom"] #student-answer-panel label,
+    #grading-workbench[data-workbench-mode="photo-zoom"] #student-answer-panel small {
+        display: none !important;
+    }
+    /* 放大模式：仅拉伸「作答图」容器；图片按可用区域放大（小图也会放大填满宽度） */
+    #grading-workbench[data-workbench-mode="photo-zoom"] #student-answer-panel .grading-answer-images-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 12px;
+        box-sizing: border-box;
+        min-height: calc(100vh - 112px);
+        padding: 4px 12px 12px 8px;
+        width: 100%;
+        max-width: calc(100vw - 380px);
+        margin: 0 auto;
+    }
+    /* 覆盖默认 inline-block，否则容器缩成图片固有宽度，无法放大 */
+    #grading-workbench[data-workbench-mode="photo-zoom"] .grading-answer-images-stage .grade-annotate-wrap {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto;
+        box-sizing: border-box;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] .grading-answer-images-stage .grade-annotate-img-link {
+        display: block;
+        width: 100%;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] .grading-answer-images-stage .grading-answer-image {
+        width: 100% !important;
+        height: auto !important;
+        max-height: calc(100vh - 92px) !important;
+        max-width: 100% !important;
+        object-fit: contain !important;
+        display: block;
+        margin: 0 auto;
+        border-width: 2px !important;
+    }
+    /* 放大模式专注看图：隐藏冗长批注说明（退出放大后可操作图上批注） */
+    #grading-workbench[data-workbench-mode="photo-zoom"] .annotation-toolbar {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-title {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel {
+        position: fixed;
+        top: 92px;
+        right: 16px;
+        width: 340px;
+        z-index: 1510;
+        margin: 0 !important;
+        max-height: calc(100vh - 110px);
+        overflow: auto;
+        border: 1px solid #d8e2ff;
+        box-shadow: 0 8px 20px rgba(16, 24, 40, 0.16);
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel > #import-ai-feedback-btn,
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel .grading-extra-options,
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel .btn-back-list {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel .score-board {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        border: 0;
+        background: #f8faff;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel #id_Feedback,
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel label[for="id_Feedback"] {
+        display: none !important;
+    }
+    #grading-workbench[data-workbench-mode="photo-zoom"] #teacher-grading-panel form p {
+        margin-bottom: 8px;
+    }
+    .score-board {
+        border: 1px solid #d8e2ff;
+        background: #f5f8ff;
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 12px;
+    }
+    .score-board-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+    .score-btn { min-width: 64px; }
+    .score-btn.mode-active { background:#3049b9; color:#fff; border-color:#3049b9; }
+    .score-pill { font-size:12px; color:#475569; background:#fff; border:1px solid #dbe4f0; border-radius:14px; padding:4px 10px; }
+    .grade-annotate-wrap { position: relative; display: inline-block; max-width: 100%; }
+    .grade-annotate-wrap .annotation-hit-layer {
+        position: absolute; inset: 0; display: none; cursor: crosshair; z-index: 2;
+    }
+    .grade-annotate-wrap.annotation-mode-on .annotation-hit-layer { display: block; }
+    .grade-annotate-wrap.annotation-mode-on .grade-annotate-img-link { pointer-events: none; }
+    .grade-annotate-wrap .annotation-pins-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+    .grade-annotate-wrap.annotation-mode-on .annotation-pins-layer { pointer-events: auto; }
+    .annotation-pin {
+        position: absolute; transform: translate(-50%, -50%);
+        width: 22px; height: 22px; border-radius: 50%;
+        background: #f59e0b; color: #fff; border: 2px solid #fff;
+        font-size: 11px; font-weight: 700; cursor: pointer;
+        box-shadow: 0 1px 4px rgba(0,0,0,.25); padding: 0; line-height: 18px;
+    }
+</style>
+<div id="grading-workbench" data-workbench-mode="split" data-image-focus="0">
+<div id="grade-workspace" class="grading-grade-workspace">
+<div class="grading-3col">
+    <aside id="grading-nav-col" class="grading-nav-col">
+        <h2 class="grading-nav-title">评价答案</h2>
+        <div class="soft-block" style="margin-bottom:12px; font-size:13px; color:#334155;">
+            当前采用“独立阅卷”模式：每位老师可并行评分，彼此评价不会覆盖。
+        </div>
+        <div class="grading-top-actions">
+            <button type="button" id="toggle-fullscreen-grade" class="btn btn-secondary btn-sm">全屏阅卷</button>
+            <button type="button" id="toggle-image-focus" class="btn btn-secondary btn-sm" style="display:none;">专注答题图片</button>
+            <button type="button" id="toggle-photo-zoom" class="btn btn-primary btn-sm">放大答题照片</button>
+            <span class="score-pill" style="background:#eef2ff; color:#1e3a8a;">三栏工作台</span>
+            <span id="fullscreen-grade-hint" style="font-size:12px; color:#64748b; display:block; margin-top:4px;">左栏导航 · 中栏答卷 · 右栏评分；窄屏自动单列。</span>
+        </div>
+        <div class="panel-card grading-nav-progress" style="padding:10px 12px; margin-top:10px;">
+            <div style="font-size:13px; color:#334155; margin-bottom:8px;">
+                <strong>本题您的阅卷进度：</strong>已发布 {{ grading_mine_done }} / {{ grading_mine_total }}
+                {% if grading_mine_pending > 0 %}（尚有 {{ grading_mine_pending }} 份待您确认发布）{% endif %}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                {% if prev_ungraded_id %}
+                <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID prev_ungraded_id %}" class="btn btn-secondary btn-sm">← 上一待阅</a>
+                {% else %}
+                <button type="button" class="btn btn-secondary btn-sm" disabled>← 上一待阅</button>
+                {% endif %}
+                {% if next_ungraded_id %}
+                <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID next_ungraded_id %}" class="btn btn-primary btn-sm">下一待阅 →</a>
+                {% else %}
+                <button type="button" class="btn btn-primary btn-sm" disabled>下一待阅（已无）</button>
+                {% endif %}
+            </div>
+        </div>
+        <p style="font-size:11px; color:#64748b; margin:10px 0 0 0;">键盘：在输入框外按 <kbd>Z</kbd> 下一待阅、<kbd>Shift</kbd>+<kbd>Z</kbd> 上一待阅。</p>
+        <div id="answer-nav-toolbar" class="toolbar grading-nav-seq" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <span style="font-size:12px; color:#64748b; margin-right:4px;">按答卷顺序</span>
+            {% if previous_id %}
+            <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID previous_id %}" class="btn btn-secondary btn-sm">上一份</a>
+            {% else %}
+            <button type="button" class="btn btn-secondary btn-sm" disabled>上一份</button>
+            {% endif %}
+            {% if next_id %}
+            <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID next_id %}" class="btn btn-secondary btn-sm">下一份</a>
+            {% else %}
+            <button type="button" class="btn btn-secondary btn-sm" disabled>下一份</button>
+            {% endif %}
+        </div>
+        <a href="{% url 'grade_answers' course.CourseID question.QuestionID %}" class="btn btn-outline-secondary btn-sm" style="margin-top:12px; width:100%;">返回本题列表</a>
+    </aside>
+    <main id="grading-answer-col" class="grading-answer-col">
+        <div id="grading-question-panel" class="panel-card" style="margin-bottom:12px;">
+            <h4 class="section-title">试题内容</h4>
+            {% if question.Content %}
+            <pre class="scroll-pre">{{ question.Content|linebreaksbr }}</pre>
+            {% else %}
+            <p class="muted-note">暂无内容</p>
+            {% endif %}
+        </div>
+        <div id="student-answer-panel" class="panel-card">
+            <h4 class="section-title">学生答案</h4>
+            {% if answer_image_rows or answer.AnswerImage %}
+            <div class="annotation-toolbar" style="margin-bottom:12px; padding:10px 12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; font-size:12px; color:#78350f;">
+                <strong style="display:block; margin-bottom:6px;">图上批注（P2）</strong>
+                <p style="margin:0 0 8px 0; color:#92400e;">点击「图上批注」进入打点模式，再选择关联量规条目后在答卷图上点击；双击橙色圆点可删除。坐标按图幅归一化保存，随缩放仍可对位。</p>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <button type="button" id="annotation-mode-toggle" class="btn btn-sm btn-warning" aria-pressed="false">图上批注</button>
+                    <label style="margin:0; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span>关联量规</span>
+                        <select id="annotation-rubric-select" class="form-select form-select-sm" style="min-width:180px; width:auto;">
+                            <option value="">（可不关联 / 无本题量规）</option>
+                            {% for row in grading_rubric_rows %}
+                            <option value="{{ row.id }}">{{ row.title }}（满分 {{ row.max }}）</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </div>
+            </div>
+            {% endif %}
+            {% if answer_image_rows or answer.AnswerImage %}
+            <div class="grading-answer-images-stage">
+            {% if answer_image_rows %}
+            <div style="margin-bottom:10px;">
+                <label>作答原图（{{ answer_image_rows|length }} 张）：</label>
+                {% for row in answer_image_rows %}
+                <div style="margin-bottom:8px;">
+                    <div class="grade-annotate-wrap" data-page="{{ forloop.counter }}" data-image-key="{{ row.ImageID }}">
+                        <a href="{{ row.Image.url }}" target="_blank" class="grade-annotate-img-link">
+                            <img class="grading-answer-image" data-grade-image src="{{ row.Image.url }}" alt="作答第{{ forloop.counter }}页" style="max-width:100%; max-height:280px; border:1px solid #e0e0f0; border-radius:8px;">
+                        </a>
+                        <div class="annotation-hit-layer" aria-hidden="true"></div>
+                        <div class="annotation-pins-layer" aria-hidden="true"></div>
+                    </div>
+                    <small style="color:#888; display:block;">第 {{ forloop.counter }} 页</small>
+                </div>
+                {% endfor %}
+                <small style="color:#666;">点击图片可查看原始大图（用于核对选择题填涂）</small>
+            </div>
+            {% elif answer.AnswerImage %}
+            <div style="margin-bottom:10px;">
+                <label>作答原图：</label>
+                <div>
+                    <div class="grade-annotate-wrap" data-page="1" data-image-key="legacy">
+                        <a href="{{ answer.AnswerImage.url }}" target="_blank" class="grade-annotate-img-link">
+                            <img class="grading-answer-image" data-grade-image src="{{ answer.AnswerImage.url }}" alt="作答图" style="max-width:100%; max-height:280px; border:1px solid #e0e0f0; border-radius:8px;">
+                        </a>
+                        <div class="annotation-hit-layer" aria-hidden="true"></div>
+                        <div class="annotation-pins-layer" aria-hidden="true"></div>
+                    </div>
+                </div>
+                <small style="color:#666;">点击图片可查看原始大图（用于核对选择题填涂）</small>
+            </div>
+            {% endif %}
+            </div>
+            {% endif %}
+            {% if answer.Content %}
+            <pre class="scroll-pre">{{ answer.Content|linebreaksbr }}</pre>
+            {% else %}
+            <p class="muted-note">无文本作答</p>
+            {% endif %}
+        </div>
+    </main>
+    <aside id="grading-score-col" class="grading-score-col">
+        <div class="panel-card" style="margin-bottom:12px;">
+            <h4 class="section-title">评分标准</h4>
+            <pre class="scroll-pre">{{ question.ScoringCriteria|default:"暂无评分标准" }}</pre>
+        </div>
+        <div class="panel-card">
+            <h4 class="section-title">{% if mine_grading_is_draft %}本人草稿（参考）{% else %}本人已发布 / 参考{% endif %}</h4>
+            {% if scoring_feedback %}
+            <div style="margin-bottom:8px;">
+                <label>分数：</label>
+                <pre class="scroll-pre">{{ scoring_feedback.Score }}</pre>
+            </div>
+            <div>
+                <label>反馈：</label>
+                <pre class="scroll-pre">{{ scoring_feedback.Feedback }}</pre>
+            </div>
+            {% else %}
+            <p class="muted-note">尚未有本人教师评分行；可导入 AI 评价后保存草稿。</p>
+            {% endif %}
+        </div>
+        <h4 id="teacher-grading-title" class="section-title">教师评分与反馈</h4>
+        <div id="teacher-grading-panel" class="panel-card" style="margin-bottom:12px;">
+    {% if mine_grading_is_draft %}
+    <div style="font-size:12px; color:#ad6800; margin-bottom:8px;">当前为<strong>草稿</strong>：学生端不可见，可多次保存后再发布。</div>
+    {% endif %}
+    <button id="import-ai-feedback-btn" class="btn btn-primary btn-sm">导入生成的评价</button>
+    <div class="score-board" style="margin-top:10px;">
+        <div class="score-board-row">
+            <strong style="font-size:13px; color:#334155;">阅卷给分板</strong>
+            <span class="score-pill">模式：<span id="score-mode-text">给分</span></span>
+            <span class="score-pill">当前分：<span id="score-current-text">--</span></span>
+            <span class="score-pill">本题满分：<span id="score-max-text">{{ grading_max_score|default:200|floatformat:1 }}</span></span>
+        </div>
+        <div class="score-board-row">
+            <button type="button" id="score-mode-add" class="btn btn-sm btn-secondary score-btn mode-active">给分</button>
+            <button type="button" id="score-mode-sub" class="btn btn-sm btn-secondary score-btn">扣分</button>
+            <span style="font-size:12px; color:#64748b;">切换后，点击分值按钮会自动加/减到分数字段。</span>
+        </div>
+        <div class="score-board-row">
+            <button type="button" class="btn btn-sm btn-outline-secondary score-step" data-step="0.5">±0.5</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary score-step" data-step="1">±1</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary score-step" data-step="2">±2</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary score-step" data-step="5">±5</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary score-step" data-step="10">±10</button>
+            <button type="button" id="score-reset-zero" class="btn btn-sm btn-warning">置 0</button>
+            <button type="button" id="score-set-max" class="btn btn-sm btn-success">置满分</button>
+        </div>
+        <div id="score-board-msg" style="font-size:12px; color:#64748b;">提示：范围自动限制在 0~{{ grading_max_score|default:200|floatformat:1 }}。</div>
+    </div>
+    <form method="POST" style="margin-top:12px;">
+        {% csrf_token %}
+        <input type="hidden" name="image_annotations_json" id="id_image_annotations_json" value="[]">
+        {{ form.as_p }}
+        {% if grading_rubric_rows %}
+        <div style="margin:12px 0; padding:10px; background:#fafbff; border:1px solid #e8edff; border-radius:8px;">
+            <label class="section-title" style="display:block; margin-bottom:8px;">量规（条目得分，留痕）</label>
+            <table class="table-clean" style="font-size:13px;">
+                <thead><tr><th>条目</th><th>满分</th><th>得分</th></tr></thead>
+                <tbody>
+                {% for row in grading_rubric_rows %}
+                <tr>
+                    <td>{{ row.title }}</td>
+                    <td style="color:#64748b;">{{ row.max }}</td>
+                    <td style="max-width:120px;">
+                        <input type="number" class="form-control form-control-sm" step="0.1" min="0" max="{{ row.max }}" name="rubric_{{ row.id }}" value="{{ row.value }}">
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p style="font-size:11px; color:#64748b; margin:6px 0 0 0;">在「编辑试题」中配置本题 <code>GradingRubric</code> JSON；发布时须填齐各项（可为 0）。</p>
+        </div>
+        {% endif %}
+        <div style="margin:10px 0; font-size:12px; color:#475569;">
+            <label for="id_student_visible_at" style="display:block; margin-bottom:4px;">学生可见时间（可选）</label>
+            <input type="datetime-local" name="student_visible_at" id="id_student_visible_at" class="form-control form-control-sm" style="max-width:280px;">
+            <span style="color:#94a3b8; display:block; margin-top:4px;">留空表示发布后立即对学生可见；填写未来时间则定时公开（复查仍以已发布记录为准）。</span>
+        </div>
+        <div class="grading-extra-options" style="margin:10px 0; font-size:12px; color:#475569;">
+            <label style="font-weight:400; cursor:pointer;">
+                <input type="checkbox" name="skip_next" value="1" style="margin-right:6px;">
+                发布后返回列表（不自动进入下一待阅）
+            </label>
+            <span style="color:#94a3b8; margin-left:8px;">默认：发布成功后将打开本题下一份您尚未发布的答卷。</span>
+        </div>
+        <div class="toolbar-actions">
+            <button type="submit" name="grading_action" value="draft" class="btn btn-outline-secondary">保存草稿</button>
+            <button type="submit" name="grading_action" value="publish" class="btn btn-success">确认并发布评价</button>
+            {% if next_ungraded_id %}
+            <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID next_ungraded_id %}" class="btn btn-primary btn-next-ungraded">下一待阅</a>
+            {% endif %}
+            <a href="{% url 'grade_answers' course.CourseID question.QuestionID %}" class="btn btn-secondary btn-back-list">返回学生答案列表</a>
+        </div>
+    </form>
+</div>
+
+<div id="other-feedback-panel" class="panel-card" style="margin-bottom:12px;">
+    <h4 class="section-title">其他老师已发布评价</h4>
+    {% if all_final_feedbacks %}
+        <table class="table-clean">
+            <thead>
+                <tr><th>老师</th><th>分数</th><th>评价</th><th>时间</th></tr>
+            </thead>
+            <tbody>
+            {% for fb in all_final_feedbacks %}
+                <tr>
+                    <td>{{ fb.TeacherID.Name|default:"未知老师" }}</td>
+                    <td>{{ fb.Score }}</td>
+                    <td style="max-width:460px;">{{ fb.Feedback|truncatechars:120 }}</td>
+                    <td>{{ fb.CreatedAt|date:"Y-m-d H:i" }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="muted-note">暂无老师评价。</p>
+    {% endif %}
+</div>
+</aside>
+</div>
+</div>
+</div>
+
+
+<!-- 传递参数给 JavaScript -->
+{{ course.CourseID|json_script:"course-id" }}
+{{ question.QuestionID|json_script:"question-id" }}
+{{ answer.AnswerID|json_script:"answer-id" }}
+{{ image_annotations_initial|json_script:"annotation-initial-data" }}
+{{ annotation_rubric_map|json_script:"annotation-rubric-map-data" }}
+<script src="{% static 'js/grading_image_annotations.js' %}?v=20260428p2"></script>
+<script src="{% static 'js/view_and_grade_answer.js' %}?v=20260428c"></script>
+<script>
+(function () {
+    function byId(id) { return document.getElementById(id); }
+    const fullBtn = byId('toggle-fullscreen-grade');
+    const imageFocusBtn = byId('toggle-image-focus');
+    const fullHint = byId('fullscreen-grade-hint');
+    const gradeWorkspace = byId('grade-workspace');
+    const wb = byId('grading-workbench');
+    function getWorkbenchMode() {
+        return (wb && wb.getAttribute('data-workbench-mode')) || 'split';
+    }
+    function setWorkbenchMode(mode) {
+        if (!wb) return;
+        wb.setAttribute('data-workbench-mode', mode || 'split');
+        if (mode !== 'fullscreen') {
+            wb.setAttribute('data-image-focus', '0');
+        }
+    }
+    const scoreInput = byId('id_Score');
+    const scoreModeAddBtn = byId('score-mode-add');
+    const scoreModeSubBtn = byId('score-mode-sub');
+    const scoreModeText = byId('score-mode-text');
+    const scoreCurrentText = byId('score-current-text');
+    const scoreMsg = byId('score-board-msg');
+    const scoreResetBtn = byId('score-reset-zero');
+    const scoreSetMaxBtn = byId('score-set-max');
+    const stepButtons = document.querySelectorAll('.score-step');
+    const scope = byId('grading-keyboard-scope');
+    const photoZoomBtn = byId('toggle-photo-zoom');
+    const maxScore = Math.max(0, parseFloat(scope && scope.dataset.maxScore ? scope.dataset.maxScore : '200') || 200);
+    let scoreMode = 'add';
+
+    function clampScore(v) {
+        if (Number.isNaN(v)) return 0;
+        if (v < 0) return 0;
+        if (v > maxScore) return maxScore;
+        return v;
+    }
+    function parseScore() {
+        if (!scoreInput) return 0;
+        const raw = parseFloat(scoreInput.value);
+        return Number.isNaN(raw) ? 0 : raw;
+    }
+    function setScore(v) {
+        if (!scoreInput) return;
+        const next = clampScore(v);
+        scoreInput.value = String(Math.round(next * 10) / 10);
+        renderScoreBoard();
+    }
+    function renderScoreBoard(msg) {
+        if (scoreModeText) scoreModeText.textContent = scoreMode === 'add' ? '给分' : '扣分';
+        if (scoreCurrentText) scoreCurrentText.textContent = scoreInput ? (scoreInput.value || '0') : '--';
+        if (scoreModeAddBtn) scoreModeAddBtn.classList.toggle('mode-active', scoreMode === 'add');
+        if (scoreModeSubBtn) scoreModeSubBtn.classList.toggle('mode-active', scoreMode === 'sub');
+        if (scoreMsg && msg) scoreMsg.textContent = msg;
+    }
+
+    if (fullBtn) {
+        fullBtn.addEventListener('click', function () {
+            const cur = getWorkbenchMode();
+            const entering = cur !== 'fullscreen';
+            if (entering && cur === 'photo-zoom') {
+                setWorkbenchMode('split');
+            }
+            const isDomFs = !!document.fullscreenElement;
+            if (entering && gradeWorkspace && gradeWorkspace.requestFullscreen) {
+                gradeWorkspace.requestFullscreen().catch(function () {});
+            } else if (!entering && document.exitFullscreen) {
+                document.exitFullscreen().catch(function () {});
+            }
+            if (entering) {
+                setWorkbenchMode('fullscreen');
+                fullBtn.textContent = '退出全屏阅卷';
+                if (imageFocusBtn) {
+                    imageFocusBtn.style.display = 'inline-block';
+                    imageFocusBtn.textContent = '专注答题图片';
+                }
+                if (fullHint) {
+                    fullHint.textContent = '已进入全屏阅卷：学生答题图片已自动放大。可点「专注答题图片」进一步放大。';
+                }
+            } else {
+                setWorkbenchMode('split');
+                fullBtn.textContent = '全屏阅卷';
+                if (imageFocusBtn) {
+                    imageFocusBtn.style.display = 'none';
+                    imageFocusBtn.textContent = '专注答题图片';
+                }
+                if (fullHint) {
+                    fullHint.textContent = '进入全屏后可更专注阅卷，再点一次退出。';
+                }
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && getWorkbenchMode() === 'fullscreen') {
+                setWorkbenchMode('split');
+                fullBtn.textContent = '全屏阅卷';
+                if (imageFocusBtn) {
+                    imageFocusBtn.style.display = 'none';
+                    imageFocusBtn.textContent = '专注答题图片';
+                }
+                if (fullHint) fullHint.textContent = '进入全屏后可更专注阅卷，再点一次退出。';
+            }
+        });
+        document.addEventListener('fullscreenchange', function () {
+            const active = !!document.fullscreenElement;
+            if (!active && getWorkbenchMode() === 'fullscreen') {
+                setWorkbenchMode('split');
+                fullBtn.textContent = '全屏阅卷';
+                if (imageFocusBtn) {
+                    imageFocusBtn.style.display = 'none';
+                    imageFocusBtn.textContent = '专注答题图片';
+                }
+            }
+        });
+    }
+    if (imageFocusBtn) {
+        imageFocusBtn.addEventListener('click', function () {
+            if (!wb || getWorkbenchMode() !== 'fullscreen') return;
+            const on = wb.getAttribute('data-image-focus') === '1';
+            wb.setAttribute('data-image-focus', on ? '0' : '1');
+            imageFocusBtn.textContent = on ? '专注答题图片' : '退出图片专注';
+            if (fullHint) {
+                fullHint.textContent = !on
+                    ? '已开启图片专注：右栏评分区已折叠，中间答卷区加宽。'
+                    : '已退出图片专注：恢复三栏布局。';
+            }
+        });
+    }
+
+    if (scoreInput) {
+        renderScoreBoard();
+        scoreInput.addEventListener('input', function () { renderScoreBoard(); });
+    }
+    if (scoreModeAddBtn) {
+        scoreModeAddBtn.addEventListener('click', function () {
+            scoreMode = 'add';
+            renderScoreBoard('已切换为给分模式。');
+        });
+    }
+    if (scoreModeSubBtn) {
+        scoreModeSubBtn.addEventListener('click', function () {
+            scoreMode = 'sub';
+            renderScoreBoard('已切换为扣分模式。');
+        });
+    }
+    if (scoreResetBtn) {
+        scoreResetBtn.addEventListener('click', function () {
+            setScore(0);
+            renderScoreBoard('已置 0。');
+        });
+    }
+    if (scoreSetMaxBtn) {
+        scoreSetMaxBtn.addEventListener('click', function () {
+            setScore(maxScore);
+            renderScoreBoard('已置为本题满分。');
+        });
+    }
+    stepButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const step = parseFloat(btn.dataset.step || '0');
+            if (Number.isNaN(step) || step <= 0) return;
+            const curr = parseScore();
+            const next = scoreMode === 'add' ? (curr + step) : (curr - step);
+            setScore(next);
+            renderScoreBoard(scoreMode === 'add' ? ('已给分 +' + step + '。') : ('已扣分 -' + step + '。'));
+        });
+    });
+    const hasAnswerImage = document.querySelectorAll('.grading-answer-image').length > 0;
+    if (photoZoomBtn && !hasAnswerImage) {
+        photoZoomBtn.disabled = true;
+        photoZoomBtn.textContent = '无作答图片';
+    }
+    if (photoZoomBtn) {
+        photoZoomBtn.addEventListener('click', function () {
+            if (!hasAnswerImage) return;
+            let cur = getWorkbenchMode();
+            if (cur === 'fullscreen') {
+                setWorkbenchMode('split');
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(function () {});
+                }
+                if (fullBtn) fullBtn.textContent = '全屏阅卷';
+                if (imageFocusBtn) {
+                    imageFocusBtn.style.display = 'none';
+                    imageFocusBtn.textContent = '专注答题图片';
+                }
+                cur = 'split';
+            }
+            const next = cur === 'photo-zoom' ? 'split' : 'photo-zoom';
+            setWorkbenchMode(next);
+            photoZoomBtn.textContent = next === 'photo-zoom' ? '还原答题照片' : '放大答题照片';
+            if (fullHint) {
+                fullHint.textContent = next === 'photo-zoom'
+                    ? '已放大答题照片，右栏浮动给分板仍可直接给分。'
+                    : '已还原答题照片大小。';
+            }
+        });
+    }
+})();
+</script>
+
+</div>
+{% endblock %}

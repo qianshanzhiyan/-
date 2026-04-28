@@ -1,0 +1,82 @@
+<!-- templates/view_operation_logs.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">操作日志</h2>
+
+<div class="table-responsive">
+<table>
+    <thead>
+        <tr>
+            <th>日志ID</th>
+            <th>管理员</th>
+            <th>操作类型</th>
+            <th>详细内容</th>
+            <th>时间</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for log in logs %}
+        <tr>
+            <td>{{ log.LogID }}</td>
+            <td>{{ log.AdminID.Name }}</td>
+            <td>
+                <span style="font-size:12px; padding:2px 8px; border-radius:4px; background:#f0f5ff; color:#1d39c4; border:1px solid #adc6ff;">{{ log.Operation }}</span>
+            </td>
+            <td style="text-align:left; max-width:300px;">
+                <span class="short-text" style="color:#555;">{{ log.Details|safe|truncatechars:30 }}</span>
+                {% if log.Details|safe|length > 30 %}
+                <a href="#" class="toggle-more" onclick="toggleDetails(this); return false;" style="color:#5b4ea3; font-size:12px; text-decoration:none; margin-left:6px;">展开</a>
+                <span class="full-text" style="display:none; color:#555; font-size:13px;">{{ log.Details|safe }}</span>
+                {% endif %}
+            </td>
+            <td style="font-size:12px; color:#888;">{{ log.Timestamp|date:"Y-m-d H:i:s" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" style="color:#888;">暂无操作日志</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+{% if logs.has_other_pages %}
+<nav aria-label="分页" style="margin-top:20px; display:flex; justify-content:center;">
+    <ul class="pagination" style="display:flex; gap:4px; list-style:none; padding:0; margin:0;">
+        {% if logs.has_previous %}
+        <li><a href="?page={{ logs.previous_page_number }}" class="btn btn-secondary btn-sm">&laquo;</a></li>
+        {% else %}
+        <li><span class="btn btn-secondary btn-sm" style="color:#ccc; cursor:default;">&laquo;</span></li>
+        {% endif %}
+        {% for num in logs.paginator.page_range %}
+            {% if logs.number == num %}
+            <li><span class="btn btn-primary btn-sm">{{ num }}</span></li>
+            {% elif num > logs.number|add:'-3' and num < logs.number|add:'3' %}
+            <li><a href="?page={{ num }}" class="btn btn-secondary btn-sm">{{ num }}</a></li>
+            {% endif %}
+        {% endfor %}
+        {% if logs.has_next %}
+        <li><a href="?page={{ logs.next_page_number }}" class="btn btn-secondary btn-sm">&raquo;</a></li>
+        {% else %}
+        <li><span class="btn btn-secondary btn-sm" style="color:#ccc; cursor:default;">&raquo;</span></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+<div style="margin-top:24px;">
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">返回管理员主页</a>
+</div>
+
+<script>
+function toggleDetails(link) {
+    const cell = link.parentElement;
+    const fullText = cell.querySelector('.full-text');
+    if (fullText.style.display === 'none') {
+        fullText.style.display = 'inline';
+        link.textContent = '收起';
+    } else {
+        fullText.style.display = 'none';
+        link.textContent = '展开';
+    }
+}
+</script>
+{% endblock %}

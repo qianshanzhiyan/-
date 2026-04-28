@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="page-title">处理复查申请 #{{ review.ReviewID }}</h2>
+
+<div class="card mb-3 border-primary">
+    <div class="card-body">
+        <p class="mb-2"><strong>学生：</strong>{{ review.StudentID.Name }}</p>
+        <p class="mb-2"><strong>题目：</strong>{{ question.Title }}</p>
+        <p class="mb-2"><strong>申请理由：</strong>{{ review.Reason }}</p>
+        <p class="mb-0"><strong>当前状态：</strong>{{ review.get_Status_display }}</p>
+    </div>
+</div>
+
+<div class="card mb-3" style="background:#f0f6ff; border:1px solid #adc6ff;">
+    <div class="card-body">
+        <strong style="display:block; margin-bottom:8px; font-size:14px;">阅卷与改分</strong>
+        <p style="font-size:13px; color:#334155; margin-bottom:12px;">
+            请先在下栏查看<strong>试题与整张学生答卷（含图片）</strong>，如需修改分数或反馈，请打开本题阅卷页完成重判后再填写下方复查结论。
+        </p>
+        <a class="btn btn-primary"
+           href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID student_answer.AnswerID %}">
+            打开本题阅卷页（查看答卷 / 修改评分）
+        </a>
+        <a class="btn btn-outline-secondary ms-2"
+           href="{% url 'grade_answers' course.CourseID question.QuestionID %}">
+            本题全部答卷列表
+        </a>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header"><strong>试题内容</strong></div>
+    <div class="card-body">
+        {% if question.Content %}
+        <pre style="white-space:pre-wrap; font-size:13px; margin:0; max-height:320px; overflow:auto;">{{ question.Content }}</pre>
+        {% else %}
+        <p class="text-muted mb-0">暂无题干正文</p>
+        {% endif %}
+        {% if question.ScoringCriteria %}
+        <details class="mt-3" style="font-size:13px;">
+            <summary style="cursor:pointer; color:#334155;">评分标准（展开）</summary>
+            <pre class="mt-2 mb-0" style="white-space:pre-wrap;">{{ question.ScoringCriteria }}</pre>
+        </details>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header"><strong>学生答卷（原图 / 识别文本）</strong></div>
+    <div class="card-body">
+        {% if answer_image_rows %}
+        <p style="font-size:13px; color:#64748b; margin-bottom:12px;">作答图片共 {{ answer_image_rows|length }} 张（点击可查看大图）</p>
+        {% for row in answer_image_rows %}
+        <div style="margin-bottom:16px;">
+            <span style="font-size:12px; color:#64748b;">第 {{ forloop.counter }} 页</span>
+            <div style="margin-top:6px;">
+                <a href="{{ row.Image.url }}" target="_blank" rel="noopener">
+                    <img src="{{ row.Image.url }}" alt="作答第{{ forloop.counter }}页"
+                         style="max-width:100%; max-height:min(70vh, 520px); border:1px solid #e2e8f0; border-radius:8px;">
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+        {% elif student_answer.AnswerImage %}
+        <a href="{{ student_answer.AnswerImage.url }}" target="_blank" rel="noopener">
+            <img src="{{ student_answer.AnswerImage.url }}" alt="学生作答图"
+                 style="max-width:100%; max-height:min(70vh, 520px); border:1px solid #e2e8f0; border-radius:8px;">
+        </a>
+        {% else %}
+        <p style="font-size:13px; color:#64748b;">本题未上传作答图片。</p>
+        {% endif %}
+
+        {% if student_answer.Content %}
+        <div style="margin-top:16px;">
+            <strong style="font-size:13px;">识别 / 文本作答</strong>
+            <pre style="margin-top:8px; padding:12px; background:#f8fafc; border-radius:8px; font-size:13px; white-space:pre-wrap; max-height:280px; overflow:auto;">{{ student_answer.Content }}</pre>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header"><strong>当前已发布的评分记录</strong>（改分请在上方「打开本题阅卷页」中操作）</div>
+    <div class="card-body p-0">
+        {% if review_final_feedbacks %}
+        <div class="table-responsive">
+            <table class="table table-bordered mb-0" style="font-size:13px;">
+                <thead class="table-light">
+                    <tr>
+                        <th>教师</th>
+                        <th>分数</th>
+                        <th>反馈摘要</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fb in review_final_feedbacks %}
+                    <tr>
+                        <td>{{ fb.TeacherID.Name|default:"—" }}</td>
+                        <td>{{ fb.Score }} / {{ question_full_score|floatformat:1 }}</td>
+                        <td style="max-width:360px;">{{ fb.Feedback|default:"—"|truncatechars:120 }}</td>
+                        <td>{{ fb.CreatedAt|date:"Y-m-d H:i" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted px-3 py-3 mb-0">暂无「已发布」评分行（若刚提交未发布，请到阅卷页发布后再处理复查）。</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header"><strong>复查结论</strong></div>
+    <div class="card-body">
+        <form method="POST">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-primary">保存处理结果</button>
+            <a href="{% url 'teacher_review_requests' course.CourseID %}" class="btn btn-secondary">返回列表</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

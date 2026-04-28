@@ -1,0 +1,185 @@
+<!-- users/templates/grade_answers.html -->
+{% extends 'base.html' %}
+
+{% load static %}
+
+
+{% block content %}
+{% csrf_token %}
+<h2 class="page-title">评分试题：{{ question.Title }}</h2>
+<div class="panel-card" style="margin-bottom:14px;">
+<p style="margin:0 0 8px 0;">{{ question.Content }}</p>
+<div class="metric-inline">
+<span class="soft-chip">题型：{{ question.QuestionType|default:"subjective" }}</span>
+<span class="soft-chip">{% if question.ReferenceAnswer %}标准答案已配置{% else %}标准答案未配置{% endif %}</span>
+</div>
+<p style="font-size:12px; color:#666;">
+    {% if linked_exam_paper %}
+    已关联试卷：{{ linked_exam_paper.Description|default:"未填写备注" }}（{{ linked_exam_paper.UploadedAt|date:"Y-m-d H:i" }}）
+    {% else %}
+    未关联教师试卷（建议在上传试卷时绑定到本题）
+    {% endif %}
+</p>
+{% if has_image_answers %}
+<p style="font-size:12px; color:#ad6800;">本题存在图片作答，建议选择支持视觉的 GPT 模型版本（如带 4o / vision / vl 标识）进行智能评分。</p>
+{% endif %}
+</div>
+
+<div class="module-header" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+    <a href="{% url 'grading_tasks_dashboard' %}" class="btn btn-secondary btn-sm">阅卷任务看板</a>
+    {% if first_ungraded_id %}
+    <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID first_ungraded_id %}" class="btn btn-primary btn-sm">进入第一个待阅（本人未发布）</a>
+    {% endif %}
+</div>
+
+<div class="panel-card" style="margin-bottom:14px; padding:12px 14px; font-size:13px; color:#334155;">
+    <strong>本题您的阅卷进度：</strong>已发布 {{ grading_mine_done }} / 共 {{ grading_mine_total }} 份
+    {% if grading_mine_pending > 0 %}（尚有 {{ grading_mine_pending }} 份待您确认发布）{% else %}（您已全部处理）{% endif %}
+    <span style="color:#94a3b8; margin-left:8px;">「待阅」以您本人是否已有 <em>确认并发布</em> 的最终评价为准；与其他老师是否已阅无关。</span>
+</div>
+
+<div class="metric-inline" style="margin-bottom:14px;">
+    {% if show_mine_pending %}
+    <a href="{% url 'grade_answers' course.CourseID question.QuestionID %}" class="btn btn-secondary btn-sm">显示全部答卷</a>
+    {% else %}
+    <a href="{% url 'grade_answers' course.CourseID question.QuestionID %}?mine=pending" class="btn btn-secondary btn-sm">只看本人未发布</a>
+    {% endif %}
+</div>
+
+<div class="panel-card" style="margin-bottom:14px; padding:12px 14px; font-size:13px; color:#334155;">
+    <strong>批量发布草稿：</strong>勾选表格中学生答卷后，可将您已保存的<strong>教师草稿评分</strong>一次性设为已发布。
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-top:10px;">
+        <div>
+            <label for="batch-publish-visible" style="display:block; font-size:12px; color:#64748b; margin-bottom:4px;">学生可见时间（可选）</label>
+            <input type="datetime-local" id="batch-publish-visible" class="form-control form-control-sm" style="max-width:280px;">
+        </div>
+        <button type="button" id="batch-publish-btn" class="btn btn-success btn-sm">批量发布已选草稿</button>
+    </div>
+    <p style="font-size:11px; color:#94a3b8; margin:8px 0 0 0;">仅处理有「教师草稿」的答卷；无草稿的答卷会跳过。与批量智能评分共用勾选框。</p>
+</div>
+
+<h3 class="section-title">学生答案列表</h3>
+<div class="panel-card" style="max-width: 760px; margin: 0 auto 14px;">
+    <div class="mb-3" style="text-align: center;">
+        <div class="row align-items-center justify-content-center">
+            <div class="col-auto me-3">
+                <label for="model_choice" class="form-label">选择大模型：</label>
+                <select id="model_choice" class="form-select" style="width: 350px;">
+                    {% for key in teacher_api_keys %}
+                    <option value="{{ key.KeyID }}">{{ key.Model }}: {{ key.Version }}</option>
+                    {% empty %}
+                    <option value="" disabled>无可用的大模型</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="button" id="batch-grade-btn" class="btn btn-primary">批量智能评分</button>
+            </div>
+        </div>
+        <p class="text-danger small mt-2 mb-0"><strong>提示：</strong>请先勾选表格中要评分的学生答案（可点表头「全选」），再点「批量智能评分」。评分需等待约 10～60 秒，请勿重复点击。</p>
+    </div>
+</div>
+<br>
+<div class="panel-card" style="padding:10px;">
+<table class="table table-bordered table-clean">
+    <thead>
+        <tr>
+            <th><input type="checkbox" id="select-all-answers"></th>
+            <th>答案ID</th>
+            <th>学生ID</th>
+            <th>学生姓名</th>
+            <th>当前分数</th>
+            <th>提交时间</th>
+            <th>评价状态</th>
+            <th>已发布评价数</th>
+            <th>发布状态</th>
+            <th>复查状态</th>
+            <th>我的发布</th>
+            <th>我的草稿</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in answer_feedbacks %}
+        <tr id="row-{{ item.answer.AnswerID }}">
+            <td><input type="checkbox" class="answer-checkbox" value="{{ item.answer.AnswerID }}"></td>
+            <td>{{ item.answer.AnswerID }}</td>
+            <td>{{ item.answer.StudentID.StudentID }}</td>
+            <td>{{ item.answer.StudentID.Name }}</td>
+            <td>{% if item.cur_feedback %}
+                {{ item.cur_feedback.Score }}
+                {% else %}
+                ---
+                {% endif %}
+            </td>
+            <td>{{ item.answer.SubmittedAt }}</td>
+            <td>
+                {% if item.has_feedback %}
+                <span class="badge bg-success">✅ 已评价</span>
+                {% else %}
+                <span class="badge bg-secondary">❌ 未评价</span>
+                {% endif %}
+            </td>
+            <td>{{ item.final_feedback_count }}</td>
+            <td>
+                {% if item.answer.ConfirmedAt %}
+                <span class="badge bg-success">✅ 已发布</span>
+                {% else %}
+                <span class="badge bg-secondary">❌ 未发布</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if item.latest_review %}
+                    {% if item.latest_review.Status == 'pending' %}
+                        <span class="badge bg-warning text-dark">待处理</span>
+                    {% elif item.latest_review.Status == 'approved' %}
+                        <span class="badge bg-success">复查通过</span>
+                    {% else %}
+                        <span class="badge bg-secondary">维持原判</span>
+                    {% endif %}
+                {% else %}
+                    <span class="badge bg-light text-dark">无申请</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if item.i_mine_published %}
+                <span class="badge bg-success">已发布</span>
+                {% else %}
+                <span class="badge bg-warning text-dark">待发布</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if item.i_mine_draft %}
+                <span class="badge bg-info text-dark">有草稿</span>
+                {% else %}
+                <span class="badge bg-light text-dark">无</span>
+                {% endif %}
+            </td>
+            <td>
+                <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID item.answer.AnswerID %}"
+                    class="btn btn-sm btn-secondary">查看答案与评价</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="13">暂无学生提交的答案</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<!-- 传递 course_id、question_id、批量评分接口 URL 给 JavaScript -->
+{{ course.CourseID|json_script:"course-id" }}
+{{ question.QuestionID|json_script:"question-id" }}
+<input type="hidden" id="question-type" value="{{ question.QuestionType|default:'subjective' }}">
+<div id="batch-grade-config" data-batch-url="{% url 'batch_ai_grade' course.CourseID question.QuestionID %}" data-publish-url="{% url 'batch_publish_teacher_feedback' course.CourseID question.QuestionID %}" hidden></div>
+
+<!-- 引入前端 JavaScript -->
+<script src="{% static 'js/grade_answers.js' %}"></script>
+
+<div class="toolbar-actions" style="margin-top:14px;">
+    <a href="{% url 'teacher_review_requests' course.CourseID %}" class="btn btn-warning" style="margin-right:8px;">查看复查申请</a>
+    <a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary">返回课程详情</a>
+</div>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block title %}教师仪表盘 - MMStar 慧评星{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">
+        <i class="fas fa-sparkles" style="color: var(--primary); margin-right: 12px;"></i>
+        欢迎回来，{{ teacher_name }}！
+    </h1>
+    <p class="page-subtitle">以下是您的评阅系统概览</p>
+</div>
+
+<!-- 统计卡片 -->
+<div class="stats-grid">
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-file-alt"></i>
+        </div>
+        <div class="stat-value">{{ total_papers }}</div>
+        <div class="stat-label">已上传试卷</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-question-circle"></i>
+        </div>
+        <div class="stat-value">{{ total_questions }}</div>
+        <div class="stat-label">题目总数</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-clock"></i>
+        </div>
+        <div class="stat-value">{{ pending_tasks }}</div>
+        <div class="stat-label">待批任务</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-value">{{ graded_tasks }}</div>
+        <div class="stat-label">已完成批改</div>
+    </div>
+</div>
+
+<!-- 快捷操作 -->
+<div class="row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 32px;">
+    <div class="card">
+        <div class="card-header">
+            <h5><i class="fas fa-rocket" style="color: var(--primary); margin-right: 8px;"></i>快捷操作</h5>
+        </div>
+        <div class="card-body">
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <a href="{% url 'upload_exam_paper' %}" class="btn btn-primary" style="justify-content: flex-start;">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    上传新试卷
+                </a>
+                <a href="{% url 'grading_task_list' %}" class="btn btn-secondary" style="justify-content: flex-start;">
+                    <i class="fas fa-tasks"></i>
+                    查看待批任务
+                </a>
+                <a href="{% url 'grading_statistics' %}" class="btn btn-secondary" style="justify-content: flex-start;">
+                    <i class="fas fa-chart-bar"></i>
+                    批改统计
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <h5><i class="fas fa-graduation-cap" style="color: var(--primary); margin-right: 8px;"></i>课程管理</h5>
+        </div>
+        <div class="card-body">
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <a href="{% url 'create_course' %}" class="btn btn-primary" style="justify-content: flex-start;">
+                    <i class="fas fa-plus"></i>
+                    创建新课程
+                </a>
+                <a href="{% url 'course_management' %}" class="btn btn-secondary" style="justify-content: flex-start;">
+                    <i class="fas fa-list"></i>
+                    管理课程
+                </a>
+                <a href="{% url 'add_students' %}" class="btn btn-secondary" style="justify-content: flex-start;">
+                    <i class="fas fa-user-plus"></i>
+                    添加学生
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 使用指南 -->
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fas fa-book-open" style="color: var(--primary); margin-right: 8px;"></i>快速开始指南</h5>
+    </div>
+    <div class="card-body">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px;">
+            <div style="text-align: center; padding: 20px;">
+                <div style="width: 60px; height: 60px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 1.5rem; color: #fff; font-weight: bold;">1</div>
+                <h4 style="color: #fff; margin-bottom: 8px;">上传试卷</h4>
+                <p class="text-muted text-sm">拍摄或扫描学生手写试卷，上传多张图片</p>
+            </div>
+            <div style="text-align: center; padding: 20px;">
+                <div style="width: 60px; height: 60px; background: linear-gradient(135deg, #f093fb, #f5576c); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 1.5rem; color: #fff; font-weight: bold;">2</div>
+                <h4 style="color: #fff; margin-bottom: 8px;">拆分题目</h4>
+                <p class="text-muted text-sm">按题号将试卷拆分为独立题目</p>
+            </div>
+            <div style="text-align: center; padding: 20px;">
+                <div style="width: 60px; height: 60px; background: linear-gradient(135deg, #4facfe, #00f2fe); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 1.5rem; color: #fff; font-weight: bold;">3</div>
+                <h4 style="color: #fff; margin-bottom: 8px;">导入待批阅</h4>
+                <p class="text-muted text-sm">将拆分的题目导入为待批阅任务</p>
+            </div>
+            <div style="text-align: center; padding: 20px;">
+                <div style="width: 60px; height: 60px; background: linear-gradient(135deg, #11998e, #38ef7d); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 1.5rem; color: #fff; font-weight: bold;">4</div>
+                <h4 style="color: #fff; margin-bottom: 8px;">开始批改</h4>
+                <p class="text-muted text-sm">逐题查看学生作答，给出分数和评语</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

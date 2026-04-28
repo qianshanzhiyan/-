@@ -1,0 +1,236 @@
+<!-- templates/admin_dashboard.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<h2 class="page-title">管理员主页</h2>
+
+<!-- 教师管理模块 -->
+<div class="module">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="margin:0;">教师管理</h3>
+        <a href="{% url 'add_teacher' %}" class="btn btn-primary btn-sm">+ 添加教师</a>
+    </div>
+    <form method="POST" action="{% url 'delete_teachers' %}">
+        {% csrf_token %}
+        <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="select-all-teachers"></th>
+                    <th>教师ID</th>
+                    <th>姓名</th>
+                    <th>邮箱</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="teacher-tbody">
+                {% for teacher in teachers %}
+                <tr>
+                    <td><input type="checkbox" name="teacher_ids" class="teacher-checkbox" value="{{ teacher.TeacherID }}"></td>
+                    <td>{{ teacher.TeacherID }}</td>
+                    <td>{{ teacher.Name }}</td>
+                    <td>{{ teacher.Email|default:"—" }}</td>
+                    <td>
+                        <a href="{% url 'edit_teacher' teacher.TeacherID %}" class="btn btn-secondary btn-sm">编辑</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" style="color:#888;">暂无教师</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div style="margin-top:12px;">
+            <button type="submit" class="btn btn-danger btn-sm">删除选中的教师</button>
+        </div>
+    </form>
+</div>
+
+<!-- 学生管理模块 -->
+<div class="module" style="margin-top:32px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="margin:0;">学生管理</h3>
+        <a href="{% url 'add_student' %}" class="btn btn-primary btn-sm">+ 添加学生</a>
+    </div>
+    <form method="POST" action="{% url 'delete_students' %}">
+        {% csrf_token %}
+        <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="select-all-students"></th>
+                    <th>学生ID</th>
+                    <th>姓名</th>
+                    <th>邮箱</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="student-tbody">
+                {% for student in students %}
+                <tr>
+                    <td><input type="checkbox" name="student_ids" class="student-checkbox" value="{{ student.StudentID }}"></td>
+                    <td>{{ student.StudentID }}</td>
+                    <td>{{ student.Name }}</td>
+                    <td>{{ student.Email|default:"—" }}</td>
+                    <td>
+                        <a href="{% url 'edit_student' student.StudentID %}" class="btn btn-secondary btn-sm">编辑</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" style="color:#888;">暂无学生</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div style="margin-top:12px;">
+            <button type="submit" class="btn btn-danger btn-sm">删除选中的学生</button>
+        </div>
+    </form>
+</div>
+
+<!-- API KEY 管理 -->
+<div class="module" style="margin-top:32px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">API KEY 管理</h3>
+        <a href="{% url 'api_key_management' %}" class="btn btn-primary btn-sm">管理 API KEY</a>
+    </div>
+</div>
+
+<!-- 课程老师分配 -->
+<div class="module panel-card" style="margin-top:32px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">课程老师分配（多人阅卷）</h3>
+    </div>
+    <form method="POST" action="{% url 'admin_assign_course_teachers' %}" style="margin-bottom:14px;">
+        {% csrf_token %}
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+            <div>
+                <label style="font-size:12px; color:#64748b;">课程</label>
+                <select name="course_id" class="form-control" required style="min-width:220px;">
+                    <option value="">选择课程</option>
+                    {% for c in courses %}
+                    <option value="{{ c.CourseID }}">{{ c.CourseID }} - {{ c.Name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="font-size:12px; color:#64748b;">负责人老师</label>
+                <select name="owner_teacher_id" class="form-control" required style="min-width:220px;">
+                    <option value="">选择负责人</option>
+                    {% for t in teachers %}
+                    <option value="{{ t.TeacherID }}">{{ t.TeacherID }} - {{ t.Name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="font-size:12px; color:#64748b;">协作老师（可多选）</label>
+                <select name="collaborator_teacher_ids" class="form-control" multiple style="min-width:260px; min-height:108px;">
+                    {% for t in teachers %}
+                    <option value="{{ t.TeacherID }}">{{ t.TeacherID }} - {{ t.Name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary btn-sm">保存分配</button>
+            </div>
+        </div>
+    </form>
+    <div class="table-responsive">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th>课程</th>
+                    <th>邀请码</th>
+                    <th>负责人</th>
+                    <th>协作老师</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in course_rows %}
+                <tr>
+                    <td>{{ row.course.CourseID }} - {{ row.course.Name }}</td>
+                    <td><span class="soft-chip">{{ row.course.JoinCode|default:"—" }}</span></td>
+                    <td>{{ row.owner.Name }}</td>
+                    <td>
+                        {% if row.collaborators %}
+                            {{ row.collaborators|join:"、" }}
+                        {% else %}
+                            <span style="color:#94a3b8;">暂无</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="color:#888;">暂无课程</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 试题管理模块 -->
+<div class="module" style="margin-top:32px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="margin:0;">试题管理</h3>
+        <a href="{% url 'add_question' %}" class="btn btn-primary btn-sm">+ 添加试题</a>
+    </div>
+    <div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th>试题ID</th>
+                <th>课程名称</th>
+                <th>标题</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for question in questions %}
+            <tr>
+                <td>{{ question.QuestionID }}</td>
+                <td>{{ question.CourseID.Name }}</td>
+                <td>{{ question.Title }}</td>
+                <td>
+                    <span style="font-size:12px; padding:2px 8px; border-radius:4px; background:{% if question.IsOpen %}#f6ffed; color:#389e0d{% else %}#f5f5f5; color:#888{% endif %}; border:1px solid {% if question.IsOpen %}#b7eb8f{% else %}#ddd{% endif %};">
+                        {{ question.IsOpen|yesno:"已公开,未公开" }}
+                    </span>
+                </td>
+                <td>
+                    <a href="{% url 'edit_question_prompt' question.QuestionID %}" class="btn btn-secondary btn-sm">编辑 Prompt</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="color:#888;">暂无试题</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<!-- 操作日志 -->
+<div class="module" style="margin-top:32px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">操作日志</h3>
+        <a href="{% url 'view_operation_logs' %}" class="btn btn-secondary btn-sm">查看日志</a>
+    </div>
+</div>
+
+<script>
+function setupCheckboxLogic(selectAllId, checkboxClass) {
+    const selectAll = document.getElementById(selectAllId);
+    const checkboxes = document.querySelectorAll('.' + checkboxClass);
+    selectAll.addEventListener('change', function () {
+        checkboxes.forEach(cb => { cb.checked = selectAll.checked; });
+    });
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', function () {
+            if (!cb.checked) { selectAll.checked = false; }
+            if (Array.from(checkboxes).every(c => c.checked)) { selectAll.checked = true; }
+        });
+    });
+}
+setupCheckboxLogic('select-all-teachers', 'teacher-checkbox');
+setupCheckboxLogic('select-all-students', 'student-checkbox');
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+<!-- templates/add_students.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">添加学生到课程：{{ course.Name }}</h2>
+<form method="POST">
+    {% csrf_token %}
+    <div id="student-entries">
+        <div class="student-entry" style="margin-bottom:20px; padding:16px; background:#f9f9fc; border-radius:8px; border:1px solid #ebebf0;">
+            <h4 style="font-size:13px; font-weight:600; color:#555; margin-bottom:12px;">学生 1</h4>
+            <div class="form-group">
+                <label>姓名</label>
+                <input type="text" name="name" class="input-field" required placeholder="请输入姓名">
+            </div>
+            <div class="form-group">
+                <label>邮箱</label>
+                <input type="email" name="email" class="input-field" required placeholder="请输入邮箱">
+            </div>
+        </div>
+    </div>
+    <button type="button" id="add-student" class="btn btn-secondary btn-sm" style="margin-bottom:20px;">+ 添加更多学生</button>
+    <div style="display:flex; gap:12px; margin-top:24px;">
+        <button type="submit" class="btn btn-primary">确认添加</button>
+        <a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+<script>
+let studentCount = 1;
+document.getElementById('add-student').onclick = function() {
+    studentCount += 1;
+    const entries = document.getElementById('student-entries');
+    const newEntry = document.createElement('div');
+    newEntry.style.cssText = 'margin-bottom:20px; padding:16px; background:#f9f9fc; border-radius:8px; border:1px solid #ebebf0;';
+    newEntry.innerHTML = `
+        <h4 style="font-size:13px; font-weight:600; color:#555; margin-bottom:12px;">学生 ${studentCount}</h4>
+        <div class="form-group"><label>姓名</label><input type="text" name="name" class="input-field" required placeholder="请输入姓名"></div>
+        <div class="form-group"><label>邮箱</label><input type="email" name="email" class="input-field" required placeholder="请输入邮箱"></div>
+    `;
+    entries.appendChild(newEntry);
+};
+</script>
+{% endblock %}

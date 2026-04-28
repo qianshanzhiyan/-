@@ -1,0 +1,137 @@
+<!-- templates/student_course_detail.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">课程详情：{{ course.Name }}</h2>
+<div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
+    <span style="font-size:13px; color:#888;">授课教师：<strong style="color:#333;">{{ teacher.Name }}</strong></span>
+</div>
+<p style="color:#555; font-size:13px; margin-bottom:32px;">{{ course.Description|default:"暂无描述" }}</p>
+
+<!-- 教师上传试卷 -->
+<div class="module" style="margin-bottom:32px;">
+    <h3 style="margin-bottom:16px;">教师上传试卷</h3>
+    <div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th style="width:120px;">试卷图</th>
+                <th>备注</th>
+                <th>关联题目</th>
+                <th>OCR状态</th>
+                <th>上传时间</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for paper in exam_papers %}
+            <tr>
+                <td>
+                    {% if paper.Image %}
+                    <a href="{{ paper.Image.url }}" target="_blank">
+                        <img src="{{ paper.Image.url }}" style="width:100px; max-height:80px; object-fit:cover; border-radius:6px; border:1px solid #e8e8f0;">
+                    </a>
+                    {% else %}
+                    <span style="color:#999;">无图</span>
+                    {% endif %}
+                </td>
+                <td>{{ paper.Description|default:"—" }}</td>
+                <td>{{ paper.QuestionID.Title|default:"—" }}</td>
+                <td>
+                    {% if paper.OcrStatus == 'success' %}
+                    <span style="color:#389e0d;">已识别</span>
+                    {% elif paper.OcrStatus == 'failed' %}
+                    <span style="color:#cf2222;">识别失败</span>
+                    {% else %}
+                    <span style="color:#888;">待识别</span>
+                    {% endif %}
+                </td>
+                <td style="font-size:12px; color:#888;">{{ paper.UploadedAt|date:"Y-m-d H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="color:#888;">教师尚未上传试卷</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<!-- 当前开放试题 -->
+<div class="module" style="margin-bottom:32px;">
+    <h3 style="margin-bottom:16px;">当前开放试题</h3>
+    <div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th>试题ID</th>
+                <th>标题</th>
+                <th>状态</th>
+                <th style="width:120px;">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for question in questions %}
+            <tr>
+                <td>{{ question.QuestionID }}</td>
+                <td>{{ question.Title }}</td>
+                <td>
+                    <span style="font-size:12px; padding:2px 8px; border-radius:4px; background:{% if question.QuestionID in answered_question_ids %}#f6ffed; color:#389e0d{% else %}#fff1f0; color:#cf2222{% endif %}; border:1px solid {% if question.QuestionID in answered_question_ids %}#b7eb8f{% else %}#ffa8a8{% endif %};">
+                        {% if question.QuestionID in answered_question_ids %}已提交{% else %}未提交{% endif %}
+                    </span>
+                </td>
+                <td>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <a href="{% url 'view_question' course.CourseID question.QuestionID %}" class="btn btn-primary btn-sm">文本答题</a>
+                        <a href="{% url 'submit_answer_image' course.CourseID question.QuestionID %}" class="btn btn-secondary btn-sm">图片答题</a>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="color:#888;">暂无公开试题</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<!-- 我的历史记录 -->
+<div class="module">
+    <h3 style="margin-bottom:16px;">我的历史记录</h3>
+    <div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th>答案ID</th>
+                <th>试题标题</th>
+                <th>提交时间</th>
+                <th>分数</th>
+                <th style="width:100px;">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for answer in student_answers %}
+            <tr>
+                <td>{{ answer.AnswerID }}</td>
+                <td>{{ answer.QuestionID.Title }}</td>
+                <td style="font-size:12px; color:#888;">{{ answer.SubmittedAt|date:"Y-m-d H:i" }}</td>
+                <td>
+                    {% if answer.final_feedbacks %}
+                        <span style="font-weight:600; color:#5b4ea3;">{{ answer.final_feedbacks.0.Score }}</span>
+                    {% else %}
+                        <span style="color:#888;">待评分</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{% url 'student_history_detail' course.CourseID answer.AnswerID %}" class="btn btn-secondary btn-sm">查看详情</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="color:#888;">暂无历史记录</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div style="margin-top:24px;">
+    <a href="{% url 'student_dashboard' %}" class="btn btn-secondary">返回学生主页</a>
+</div>
+{% endblock %}

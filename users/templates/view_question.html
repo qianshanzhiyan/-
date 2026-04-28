@@ -1,0 +1,28 @@
+<!-- users/templates/view_question.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">试题：{{ question.Title }}</h2>
+<div style="background:#f9f9fc; border-radius:8px; padding:16px 20px; margin-bottom:24px; border:1px solid #ebebf0;">
+    <p style="margin:0; font-size:14px; color:#333; line-height:1.7;">{{ question.Content|linebreaks }}</p>
+</div>
+
+{% if existing_answer %}
+<div style="background:#f6ffed; border:1px solid #b7eb8f; border-radius:8px; padding:12px 16px; margin-bottom:20px;">
+    <span style="color:#389e0d; font-size:13px; font-weight:500;">您已于 {{ existing_answer.SubmittedAt|date:"Y-m-d H:i" }} 提交过答案</span>
+</div>
+{% endif %}
+
+<h3 style="font-size:15px; font-weight:600; margin-bottom:12px;">{% if existing_answer %}修改答案{% else %}开始作答{% endif %}</h3>
+<p style="font-size:12px; color:#888; margin-bottom:16px;">请在下方输入您的答案或上传 txt、md 格式的文件，重新提交会覆盖当前答案。</p>
+
+<form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div style="max-width:700px;">{{ form.as_p }}</div>
+    <div style="margin-top:24px; display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">
+            {% if existing_answer %}修改并提交{% else %}提交答案{% endif %}
+        </button>
+        <a href="{% url 'student_course_detail' question.CourseID.CourseID %}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+<!-- templates/edit_teacher.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">编辑教师信息：{{ teacher.Name }}</h2>
+<form method="POST">
+    {% csrf_token %}
+    <div style="max-width:520px;">{{ form.as_p }}</div>
+    <div style="margin-top:24px; display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">确认修改</button>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+{% endblock %}

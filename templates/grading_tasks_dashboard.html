@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="page-title">阅卷任务看板</h2>
+<div class="panel-card" style="margin-bottom:12px;">
+<div class="metric-inline">
+    <span class="soft-chip">当前活跃锁：{{ locked_count }}</span>
+    <span class="soft-chip">其中我占用：{{ self_count }}</span>
+</div>
+<p class="section-subtle" style="margin-top:8px;">
+    自动刷新：每 10 秒更新一次（上次刷新：<span id="last-refresh-at">--:--:--</span>，下次刷新：<span id="next-refresh-in">10</span>s）
+    <button id="toggle-auto-refresh" type="button" class="btn btn-secondary btn-sm" style="margin-left:8px; padding:2px 8px; font-size:12px;">关闭自动刷新</button>
+</p>
+</div>
+
+<div class="module-header">
+    <a href="{% url 'teacher_dashboard' %}" class="btn btn-secondary btn-sm">返回教师首页</a>
+</div>
+
+{% if rows %}
+<div class="panel-card" style="padding:10px;">
+<table class="table-clean">
+    <thead>
+        <tr>
+            <th>占用老师</th>
+            <th>课程</th>
+            <th>题目</th>
+            <th>答案ID</th>
+            <th>学生</th>
+            <th>锁到期时间</th>
+            <th>剩余秒数</th>
+            <th>状态</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+        <tr>
+            <td>{{ row.task.TeacherID.Name }}</td>
+            <td>{{ row.task.AnswerID.QuestionID.CourseID.Name }}</td>
+            <td>{{ row.task.AnswerID.QuestionID.Title|truncatechars:28 }}</td>
+            <td>{{ row.task.AnswerID.AnswerID }}</td>
+            <td>{{ row.task.AnswerID.StudentID.Name }}</td>
+            <td>{{ row.task.ExpiresAt|date:"Y-m-d H:i:s" }}</td>
+            <td>{{ row.remain_seconds }}</td>
+            <td>{% if row.is_self %}<span class="badge bg-success">我占用</span>{% else %}<span class="badge bg-warning text-dark">他人占用</span>{% endif %}</td>
+            <td>
+                <a class="btn btn-secondary btn-sm"
+                   href="{% url 'view_and_grade_answer' row.task.AnswerID.QuestionID.CourseID.CourseID row.task.AnswerID.QuestionID.QuestionID row.task.AnswerID.AnswerID %}">
+                    打开答案
+                </a>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="panel-card" style="color:#999; padding:30px 0; text-align:center;">当前没有活跃阅卷任务。</div>
+{% endif %}
+
+<script>
+(() => {
+    const REFRESH_SEC = 10;
+    const lastEl = document.getElementById('last-refresh-at');
+    const nextEl = document.getElementById('next-refresh-in');
+    const toggleBtn = document.getElementById('toggle-auto-refresh');
+    let remain = REFRESH_SEC;
+    let enabled = true;
+
+    function fmtNow() {
+        const d = new Date();
+        return d.toLocaleTimeString();
+    }
+
+    function tick() {
+        if (!enabled) return;
+        remain -= 1;
+        if (nextEl) nextEl.textContent = String(Math.max(0, remain));
+        if (remain <= 0) {
+            window.location.reload();
+        }
+    }
+
+    function setEnabled(v) {
+        enabled = v;
+        if (toggleBtn) {
+            toggleBtn.textContent = enabled ? '关闭自动刷新' : '开启自动刷新';
+        }
+        if (!enabled && nextEl) {
+            nextEl.textContent = '暂停';
+        }
+        if (enabled) {
+            remain = REFRESH_SEC;
+            if (nextEl) nextEl.textContent = String(remain);
+            if (lastEl) lastEl.textContent = fmtNow();
+        }
+    }
+
+    if (lastEl) lastEl.textContent = fmtNow();
+    if (nextEl) nextEl.textContent = String(REFRESH_SEC);
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => setEnabled(!enabled));
+    }
+    setInterval(tick, 1000);
+})();
+</script>
+{% endblock %}

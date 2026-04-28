@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}学生主页 - MMStar 慧评星{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">
+        <i class="fas fa-user-graduate" style="color: var(--primary); margin-right: 12px;"></i>
+        你好，{{ student_name }}同学！
+    </h1>
+    <p class="page-subtitle">欢迎来到你的学习空间</p>
+</div>
+
+<!-- 快捷操作 -->
+<div class="stats-grid">
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-book"></i>
+        </div>
+        <div class="stat-value">{{ enrolled_courses|length }}</div>
+        <div class="stat-label">已加入课程</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-file-alt"></i>
+        </div>
+        <div class="stat-value">{{ pending_assignments|default:"0" }}</div>
+        <div class="stat-label">待完成作业</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-star"></i>
+        </div>
+        <div class="stat-value">{{ completed_assignments|default:"0" }}</div>
+        <div class="stat-label">已完成作业</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon">
+            <i class="fas fa-chart-line"></i>
+        </div>
+        <div class="stat-value">{{ avg_score|default:"—" }}</div>
+        <div class="stat-label">平均成绩</div>
+    </div>
+</div>
+
+<!-- 操作按钮 -->
+<div class="card" style="margin-bottom: 24px;">
+    <div class="card-body" style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <a href="{% url 'join_course' %}" class="btn btn-primary">
+            <i class="fas fa-plus-circle"></i>
+            加入课程
+        </a>
+        <a href="{% url 'leave_course' %}" class="btn btn-secondary">
+            <i class="fas fa-sign-out-alt"></i>
+            退出课程
+        </a>
+    </div>
+</div>
+
+<!-- 课程列表 -->
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fas fa-graduation-cap" style="color: var(--primary); margin-right: 8px;"></i>我的课程</h5>
+    </div>
+    <div class="card-body">
+        {% if enrolled_courses %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>课程ID</th>
+                        <th>课程名称</th>
+                        <th>授课老师</th>
+                        <th>课程描述</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sc in enrolled_courses %}
+                    <tr>
+                        <td><span class="badge badge-primary">{{ sc.CourseID.CourseID }}</span></td>
+                        <td style="font-weight: 600; color: #fff;">{{ sc.CourseID.Name }}</td>
+                        <td><i class="fas fa-chalkboard-teacher" style="margin-right: 6px; color: var(--primary);"></i>{{ sc.CourseID.TeacherID.Name }}</td>
+                        <td class="text-muted text-truncate-2">{{ sc.CourseID.Description|default:"暂无描述" }}</td>
+                        <td>
+                            <a href="{% url 'student_course_detail' sc.CourseID.CourseID %}" class="btn btn-primary btn-sm">
+                                <i class="fas fa-arrow-right"></i>
+                                进入课程
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="icon"><i class="fas fa-book-open"></i></div>
+            <h3>暂无已加入的课程</h3>
+            <p>点击上方"加入课程"按钮，开始你的学习之旅</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: var(--radius-lg);
+        border: 1px dashed rgba(255, 255, 255, 0.1);
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ paper.Name }} - 试卷详情{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>📄 {{ paper.Name }}</h2>
+        <p class="text-muted">
+            上传于 {{ paper.UploadedAt|date:"Y-m-d H:i" }} |
+            共 {{ paper.Images|length }} 张图片 |
+            {{ paper.questions.count }} 道题目
+        </p>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                试卷图片
+            </div>
+            <div class="card-body">
+                {% if paper.Images %}
+                <div class="main-viewer">
+                    <img src="/media/{{ paper.Images.0.path }}" id="mainImage" class="exam-image">
+                </div>
+
+                {% if paper.Images|length > 1 %}
+                <div class="thumbnail-grid mt-3">
+                    {% for img in paper.Images %}
+                    <div class="thumbnail-item {% if forloop.first %}active{% endif %}" onclick="showImage('{{ img.path }}', this)">
+                        <img src="/media/{{ img.path }}">
+                        <div class="p-2 text-center">
+                            <small>第 {{ forloop.counter }} 页</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% else %}
+                <p class="text-muted">暂无图片</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                题目列表
+                <a href="{% url 'split_questions' paper.PaperID %}" class="btn btn-sm btn-primary float-right">
+                    {% if paper.questions.count > 0 %}重新拆分{% else %}拆分题目{% endif %}
+                </a>
+            </div>
+            <div class="card-body">
+                {% if questions %}
+                {% for q in questions %}
+                <div class="question-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5>第 {{ q.QuestionNo }} 题</h5>
+                        <span class="badge badge-primary">{{ q.FullScore }} 分</span>
+                    </div>
+                    <p class="text-muted mt-2">{{ q.Content|truncatechars:100 }}</p>
+                    <small class="text-muted">待批阅：{{ q.grading_tasks.count }} 个任务</small>
+                    <a href="{% url 'delete_question' q.QuestionID %}" class="btn btn-sm btn-danger float-right" onclick="return confirm('确定删除？')">删除</a>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="text-muted">暂无题目，请先拆分</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">操作</div>
+            <div class="card-body">
+                <a href="{% url 'split_questions' paper.PaperID %}" class="btn btn-primary btn-block mb-2">
+                    ✂️ 拆分题目
+                </a>
+                <a href="{% url 'batch_import_tasks' paper.PaperID %}" class="btn btn-success btn-block mb-2" {% if not paper.IsSplit %}disabled{% endif %}>
+                    📋 批量导入待批阅
+                </a>
+                <a href="{% url 'delete_paper' paper.PaperID %}" class="btn btn-danger btn-block" onclick="return confirm('确定删除这份试卷？')">
+                    🗑️ 删除试卷
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showImage(path, el) {
+    document.getElementById('mainImage').src = '/media/' + path;
+    document.querySelectorAll('.thumbnail-item').forEach(item => item.classList.remove('active'));
+    el.classList.add('active');
+}
+</script>
+{% endblock %}

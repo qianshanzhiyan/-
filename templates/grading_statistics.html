@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}批改统计{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>📊 批改统计</h2>
+        <p class="text-muted">查看各题目的批改进度和得分情况</p>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">
+        统计概览
+    </div>
+    <div class="card-body">
+        {% if stats %}
+        <table class="table table-bordered table-striped">
+            <thead class="thead-dark">
+                <tr>
+                    <th>试卷</th>
+                    <th>题号</th>
+                    <th>满分</th>
+                    <th>总任务</th>
+                    <th>已批</th>
+                    <th>待批</th>
+                    <th>平均分</th>
+                    <th>完成率</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in stats %}
+                <tr>
+                    <td>{{ s.paper_name }}</td>
+                    <td>第 {{ s.question_no }} 题</td>
+                    <td>{{ s.full_score }}</td>
+                    <td>{{ s.total }}</td>
+                    <td class="text-success">{{ s.graded }}</td>
+                    <td class="text-warning">{{ s.pending }}</td>
+                    <td>{{ s.avg_score }}</td>
+                    <td>
+                        {% if s.total > 0 %}
+                        {{ s.graded|add:0|stringformat:"d" }} / {{ s.total }}
+                        <div class="progress mt-1" style="height: 8px;">
+                            <div class="progress-bar bg-success" style="width: {% widthratio s.graded s.total 100 %}%"></div>
+                        </div>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="text-center py-5">
+            <p class="text-muted">暂无统计数据</p>
+            <p class="text-muted">请先上传试卷、拆分题目并导入待批阅任务</p>
+            <a href="{% url 'upload_exam_paper' %}" class="btn btn-primary">开始使用</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,98 @@
+<!-- users/templates/view_and_grade_answer.html -->
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<h2 class="page-title">评价答案</h2>
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px;">
+    <!-- 试题内容 -->
+    <div style="background:#fff; border:1px solid #ebebf0; border-radius:10px; overflow:hidden;">
+        <div style="background:#eaeaf5; padding:10px 16px; border-bottom:1px solid #ebebf0;">
+            <span style="font-size:13px; font-weight:600; color:#5b4ea3;">试题内容</span>
+        </div>
+        <div style="padding:16px;">
+            <pre style="white-space:pre-wrap; word-wrap:break-word; margin:0; font-size:13px; color:#333; line-height:1.6;">{{ question.Content }}</pre>
+        </div>
+    </div>
+    <!-- 学生答案 -->
+    <div style="background:#fff; border:1px solid #ebebf0; border-radius:10px; overflow:hidden;">
+        <div style="background:#eaf5ee; padding:10px 16px; border-bottom:1px solid #ebebf0;">
+            <span style="font-size:13px; font-weight:600; color:#389e0d;">学生答案</span>
+        </div>
+        <div style="padding:16px;">
+            {% if answer.AnswerImage %}
+            <div style="margin-bottom:10px;">
+                <div style="font-size:12px; color:#666; margin-bottom:6px;">作答原图（点击可放大）</div>
+                <a href="{{ answer.AnswerImage.url }}" target="_blank">
+                    <img src="{{ answer.AnswerImage.url }}" style="max-width:100%; max-height:280px; border:1px solid #e0e0f0; border-radius:6px;">
+                </a>
+            </div>
+            {% endif %}
+            {% if answer.Content %}
+            <pre style="white-space:pre-wrap; word-wrap:break-word; margin:0; font-size:13px; color:#333; line-height:1.6;">{{ answer.Content }}</pre>
+            {% else %}
+            <span style="color:#ccc; font-size:13px;">暂无内容</span>
+            {% endif %}
+        </div>
+    </div>
+    <!-- 评分标准 -->
+    <div style="background:#fff; border:1px solid #ebebf0; border-radius:10px; overflow:hidden;">
+        <div style="background:#e5f0ff; padding:10px 16px; border-bottom:1px solid #ebebf0;">
+            <span style="font-size:13px; font-weight:600; color:#1d39c4;">评分标准</span>
+        </div>
+        <div style="padding:16px;">
+            <pre style="white-space:pre-wrap; word-wrap:break-word; margin:0; font-size:13px; color:#333; line-height:1.6;">{{ question.ScoringCriteria|default:"无评分标准" }}</pre>
+        </div>
+    </div>
+    <!-- AI 评分反馈 -->
+    <div style="background:#fff; border:1px solid #ebebf0; border-radius:10px; overflow:hidden;">
+        <div style="background:#f0f0ff; padding:10px 16px; border-bottom:1px solid #ebebf0;">
+            <span style="font-size:13px; font-weight:600; color:#5b4ea3;">AI 评分与反馈</span>
+        </div>
+        <div style="padding:16px;">
+            {% if scoring_feedback %}
+            <p style="margin:0 0 8px; font-size:13px;"><strong>分数：</strong><span style="font-weight:700; color:#5b4ea3; font-size:18px; margin-left:4px;">{{ scoring_feedback.Score }}</span></p>
+            <p style="margin:0; font-size:13px;"><strong>反馈：</strong></p>
+            <pre style="white-space:pre-wrap; word-wrap:break-word; margin:6px 0 0; font-size:12px; color:#555; line-height:1.6;">{{ scoring_feedback.Feedback }}</pre>
+            {% else %}
+            <span style="color:#ccc; font-size:13px;">尚未生成评分与反馈</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 教师评分 -->
+<div style="background:#fff; border:1px solid #ebebf0; border-radius:10px; padding:20px; margin-bottom:24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="margin:0; font-size:15px; font-weight:600;">教师评分与反馈</h3>
+        <button type="button" id="import-ai-feedback-btn" class="btn btn-secondary btn-sm">导入 AI 评价</button>
+    </div>
+    <form method="POST">
+        {% csrf_token %}
+        <div style="max-width:700px;">{{ form.as_p }}</div>
+        <div style="margin-top:16px; display:flex; gap:12px;">
+            <button type="submit" class="btn btn-primary">确认并发布评价</button>
+            <a href="{% url 'grade_answers' course.CourseID question.QuestionID %}" class="btn btn-secondary">返回评分列表</a>
+        </div>
+    </form>
+</div>
+
+<!-- 上一条/下一条导航 -->
+<div style="display:flex; justify-content:space-between;">
+    {% if previous_id %}
+    <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID previous_id %}" class="btn btn-secondary btn-sm">上一条</a>
+    {% else %}
+    <button class="btn btn-secondary btn-sm" disabled>上一条</button>
+    {% endif %}
+    {% if next_id %}
+    <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID next_id %}" class="btn btn-secondary btn-sm">下一条</a>
+    {% else %}
+    <button class="btn btn-secondary btn-sm" disabled>下一条</button>
+    {% endif %}
+</div>
+
+{{ course.CourseID|json_script:"course-id" }}
+{{ question.QuestionID|json_script:"question-id" }}
+{{ answer.AnswerID|json_script:"answer-id" }}
+<script src="{% static 'js/view_and_grade_answer.js' %}"></script>
+{% endblock %}

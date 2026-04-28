@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}上传试卷 - MMStar 慧评星{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">
+        <i class="fas fa-cloud-upload-alt" style="color: var(--primary); margin-right: 12px;"></i>
+        上传试卷
+    </h1>
+    <p class="page-subtitle">支持上传多张图片组成一份完整试卷</p>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fas fa-file-circle-plus" style="color: var(--primary); margin-right: 8px;"></i>新建试卷</h5>
+        <span class="badge badge-primary"><i class="fas fa-shield-alt" style="margin-right: 6px;"></i>安全上传</span>
+    </div>
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data" id="uploadForm">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label><i class="fas fa-pen" style="margin-right: 8px; color: var(--primary);"></i>试卷名称</label>
+                <input type="text" name="paper_name" class="form-control" required placeholder="例如：2024年期末考试卷" value="">
+            </div>
+
+            <div class="form-group">
+                <label><i class="fas fa-images" style="margin-right: 8px; color: var(--secondary);"></i>上传试卷图片</label>
+                <div class="upload-dropzone" id="dropZone">
+                    <div class="upload-dropzone-inner">
+                        <div class="upload-dropzone-icon">
+                            <i class="fas fa-cloud-arrow-up"></i>
+                        </div>
+                        <h3 style="font-size: 1.1rem; color: #fff; margin-bottom: 8px;">拖拽图片到此处</h3>
+                        <p class="text-muted" style="margin-bottom: 16px;">或点击按钮选择文件（支持多选）</p>
+                        <input type="file" name="images" id="imageInput" multiple accept="image/*" style="display: none;">
+                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('imageInput').click()">
+                            <i class="fas fa-folder-open"></i>
+                            选择图片
+                        </button>
+                    </div>
+                </div>
+                <div class="text-muted text-sm" style="margin-top: 10px;">
+                    <i class="fas fa-circle-info" style="margin-right: 6px;"></i>
+                    支持 JPG、PNG 格式，可一次选择多张图片
+                </div>
+            </div>
+
+            <div id="previewContainer" style="display: none; margin-top: 18px;">
+                <div style="display:flex; align-items:center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+                    <label style="margin: 0;"><i class="fas fa-eye" style="margin-right: 8px; color: var(--primary);"></i>预览</label>
+                    <span class="badge badge-success" id="fileCountBadge" style="display: none;"></span>
+                </div>
+                <div class="thumbnail-grid" id="previewGrid"></div>
+            </div>
+
+            <div style="display:flex; gap: 12px; flex-wrap: wrap; margin-top: 28px;">
+                <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                    <i class="fas fa-rocket"></i>
+                    上传试卷
+                </button>
+                <a href="{% url 'paper_list' %}" class="btn btn-secondary btn-lg">
+                    <i class="fas fa-xmark"></i>
+                    取消
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const imageInput = document.getElementById('imageInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewGrid = document.getElementById('previewGrid');
+    const dropZone = document.getElementById('dropZone');
+    const fileCountBadge = document.getElementById('fileCountBadge');
+
+    let selectedFiles = [];
+
+    imageInput.addEventListener('change', function(e) {
+        handleFiles(e.target.files);
+    });
+
+    // 拖拽上传
+    dropZone.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        dropZone.classList.add('is-dragover');
+    });
+
+    dropZone.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        dropZone.classList.remove('is-dragover');
+    });
+
+    dropZone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        dropZone.classList.remove('is-dragover');
+        handleFiles(e.dataTransfer.files);
+    });
+
+    function handleFiles(files) {
+        selectedFiles = [...selectedFiles, ...Array.from(files)];
+        updatePreview();
+    }
+
+    function updatePreview() {
+        if (selectedFiles.length === 0) {
+            previewContainer.style.display = 'none';
+            if (fileCountBadge) fileCountBadge.style.display = 'none';
+            return;
+        }
+
+        previewContainer.style.display = 'block';
+        previewGrid.innerHTML = '';
+        if (fileCountBadge) {
+            fileCountBadge.style.display = 'inline-flex';
+            fileCountBadge.innerHTML = `<i class="fas fa-images" style="margin-right: 6px;"></i>${selectedFiles.length} 张图片`;
+        }
+
+        selectedFiles.forEach((file, index) => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const div = document.createElement('div');
+                div.className = 'thumbnail-item';
+                div.innerHTML = `
+                    <img src="${e.target.result}" alt="Preview">
+                    <div style="padding: 12px; display:flex; gap: 10px; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.25);">
+                        <small class="text-truncate" title="${file.name}" style="max-width: 120px; color: rgba(255,255,255,0.7);">${file.name}</small>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="removeFile(${index})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                previewGrid.appendChild(div);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // 同步到表单
+        const dt = new DataTransfer();
+        selectedFiles.forEach(file => dt.items.add(file));
+        imageInput.files = dt.files;
+    }
+
+    function removeFile(index) {
+        selectedFiles.splice(index, 1);
+        updatePreview();
+    }
+</script>
+{% endblock %}

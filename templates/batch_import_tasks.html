@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}批量导入待批阅任务{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>📋 批量导入待批阅任务</h2>
+        <p class="text-muted">为试卷 "{{ paper.Name }}" 批量创建待批阅任务</p>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">
+        导入设置
+    </div>
+    <div class="card-body">
+        {% if questions %}
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label><strong>选择题目</strong></label>
+                <select name="question_id" class="form-control" required>
+                    <option value="">-- 请选择题目 --</option>
+                    {% for q in questions %}
+                    <option value="{{ q.QuestionID }}">第 {{ q.QuestionNo }} 题 ({{ q.FullScore }}分)</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label><strong>学生姓名列表</strong></label>
+                <textarea name="student_names" class="form-control" rows="10" placeholder="每行一个学生姓名，例如：
+张三
+李四
+王五
+赵六"></textarea>
+                <small class="text-muted">输入学生姓名，每行一个</small>
+            </div>
+
+            <div class="form-group">
+                <label><strong>学生作答图片（可选）</strong></label>
+                <div class="border rounded p-4 text-center" id="dropZone" style="border-style: dashed; background: #fafafa;">
+                    <p class="text-muted">如果上传图片，将按顺序分配给每个学生</p>
+                    <input type="file" name="images" id="imageInput" multiple accept="image/*" style="display: none;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('imageInput').click()">
+                        选择图片
+                    </button>
+                </div>
+                <small class="text-muted">图片将按学生顺序循环分配</small>
+                <div id="imagePreview" class="mt-2"></div>
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-success btn-lg">
+                    开始导入
+                </button>
+                <a href="{% url 'paper_detail' paper.PaperID %}" class="btn btn-secondary btn-lg ml-2">
+                    返回
+                </a>
+            </div>
+        </form>
+        {% else %}
+        <div class="alert alert-warning">
+            <strong>请先拆分题目！</strong><br>
+            在导入待批阅任务之前，请先为这份试卷拆分题目。
+        </div>
+        <a href="{% url 'split_questions' paper.PaperID %}" class="btn btn-primary">
+            去拆分题目
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('imageInput')?.addEventListener('change', function(e) {
+    const files = e.target.files;
+    const preview = document.getElementById('imagePreview');
+    if (files.length > 0) {
+        preview.innerHTML = '<strong>已选择 ' + files.length + ' 张图片</strong>';
+    }
+});
+</script>
+{% endblock %}

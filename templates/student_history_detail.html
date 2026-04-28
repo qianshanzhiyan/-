@@ -1,0 +1,69 @@
+<!-- users/templates/student_history_detail.html -->
+{% extends 'base.html' %}
+
+{% block content %}
+    <h2 class="page-title">历史记录详情</h2>
+    <div class="card">
+        <div class="card-body">
+            <h4 class="card-title">{{ question.Title }}</h4>
+            <p class="card-text"><strong>试题内容：</strong> {{ question.Content }}</p>
+            <hr>
+            <p class="card-text"><strong>我的作答：</strong></p>
+            <p>{{ answer.Content }}</p>
+            {% if answer.File %}
+                <p>上传的文件：</p>
+                <a href="{{ answer.File.url }}" target="_blank">下载文件</a>
+            {% endif %}
+            <hr>
+            <p class="card-text"><strong>教师评价（全部）：</strong></p>
+            {% if final_feedbacks %}
+            <table class="table-clean">
+                <thead>
+                    <tr><th>老师</th><th>分数</th><th>评价</th><th>时间</th></tr>
+                </thead>
+                <tbody>
+                    {% for fb in final_feedbacks %}
+                    <tr>
+                        <td>{{ fb.TeacherID.Name|default:"未知老师" }}</td>
+                        <td>{{ fb.Score }} / {{ question_full_score|floatformat:1 }}</td>
+                        <td>{{ fb.Feedback }}</td>
+                        <td>{{ fb.CreatedAt|date:"Y-m-d H:i" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p>暂无评价</p>
+            {% endif %}
+            <p class="card-text"><strong>评分标准：</strong>
+                {% if final_feedbacks %}
+                    {{ question.ScoringCriteria }}
+                {% else %}
+                    暂未公布评分标准
+                {% endif %}
+            </p>
+
+            {% if final_feedbacks %}
+            <hr>
+            <h5>成绩异议复查</h5>
+            {% if latest_review %}
+                <p><strong>当前状态：</strong>
+                {% if latest_review.Status == 'pending' %}待教师处理{% elif latest_review.Status == 'approved' %}复查通过{% else %}维持原判{% endif %}
+                </p>
+                <p><strong>申请理由：</strong>{{ latest_review.Reason }}</p>
+                {% if latest_review.TeacherReply %}
+                <p><strong>教师回复：</strong>{{ latest_review.TeacherReply }}</p>
+                {% endif %}
+            {% endif %}
+            {% if can_request_review %}
+            <form method="POST" action="{% url 'submit_review_request' course_id answer.AnswerID %}">
+                {% csrf_token %}
+                {{ review_form.as_p }}
+                <button type="submit" class="btn btn-warning btn-sm">提交复查申请</button>
+            </form>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+    <a href="{% url 'student_course_detail' course_id %}" class="btn btn-secondary mt-3">返回课程详情</a>
+{% endblock %}

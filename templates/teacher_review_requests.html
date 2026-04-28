@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="page-title">复查申请列表 - {{ course.Name }}</h2>
+
+<div class="table-responsive">
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>申请ID</th>
+            <th>学生</th>
+            <th>题目</th>
+            <th>申请时间</th>
+            <th>状态</th>
+            <th>理由</th>
+            <th>教师回复</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in review_requests %}
+        <tr>
+            <td>{{ item.ReviewID }}</td>
+            <td>{{ item.StudentID.Name }}</td>
+            <td>{{ item.AnswerID.QuestionID.Title }}</td>
+            <td>{{ item.CreatedAt|date:"Y-m-d H:i" }}</td>
+            <td>
+                {% if item.Status == 'pending' %}
+                <span class="badge bg-warning text-dark">待处理</span>
+                {% elif item.Status == 'approved' %}
+                <span class="badge bg-success">复查通过</span>
+                {% else %}
+                <span class="badge bg-secondary">维持原判</span>
+                {% endif %}
+            </td>
+            <td style="max-width:280px;">{{ item.Reason|truncatechars:80 }}</td>
+            <td style="max-width:280px;">{{ item.TeacherReply|default:"—"|truncatechars:80 }}</td>
+            <td>
+                <a class="btn btn-sm btn-primary" href="{% url 'process_review_request' course.CourseID item.ReviewID %}">
+                    处理
+                </a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8">暂无复查申请</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary">返回课程详情</a>
+{% endblock %}

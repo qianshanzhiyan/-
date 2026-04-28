@@ -1,0 +1,45 @@
+<!-- users/templates/student_history_detail.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">历史记录详情</h2>
+
+<div style="background:#fff; border:1px solid #ebebf0; border-radius:10px; padding:24px; margin-bottom:24px;">
+    <h3 style="font-size:16px; font-weight:700; margin-bottom:16px; color:#111;">{{ question.Title }}</h3>
+
+    <div style="margin-bottom:20px;">
+        <h4 style="font-size:13px; font-weight:600; color:#555; margin-bottom:6px;">试题内容</h4>
+        <div style="background:#f9f9fc; border-radius:6px; padding:12px 16px; border:1px solid #ebebf0;">
+            <pre style="white-space:pre-wrap; word-wrap:break-word; margin:0; font-size:13px; color:#333; line-height:1.6;">{{ question.Content }}</pre>
+        </div>
+    </div>
+
+    <div style="margin-bottom:20px;">
+        <h4 style="font-size:13px; font-weight:600; color:#555; margin-bottom:6px;">我的作答</h4>
+        <div style="background:#f9f9fc; border-radius:6px; padding:12px 16px; border:1px solid #ebebf0;">
+            <pre style="white-space:pre-wrap; word-wrap:break-word; margin:0; font-size:13px; color:#333; line-height:1.6;">{{ answer.Content|default:"无内容" }}</pre>
+        </div>
+        {% if answer.File %}
+        <p style="margin-top:8px; font-size:12px; color:#555;">附件：<a href="{{ answer.File.url }}" target="_blank" style="color:#5b4ea3;">下载文件</a></p>
+        {% endif %}
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+        <div style="background:{% if scoring_feedback.IsFinal %}#f6ffed{% else %}#f9f9fc{% endif %}; border-radius:8px; padding:14px 16px; border:1px solid {% if scoring_feedback.IsFinal %}#b7eb8f{% else %}#ebebf0{% endif %};">
+            <h4 style="font-size:13px; font-weight:600; color:#555; margin-bottom:6px;">分数</h4>
+            <p style="margin:0; font-size:20px; font-weight:700; color:{% if scoring_feedback.IsFinal %}#389e0d{% else %}#ccc{% endif %};">
+                {% if scoring_feedback.IsFinal %}{{ scoring_feedback.Score }}{% else %}暂无评分{% endif %}
+            </p>
+        </div>
+        <div style="background:{% if scoring_feedback.IsFinal %}#f6ffed{% else %}#f9f9fc{% endif %}; border-radius:8px; padding:14px 16px; border:1px solid {% if scoring_feedback.IsFinal %}#b7eb8f{% else %}#ebebf0{% endif %};">
+            <h4 style="font-size:13px; font-weight:600; color:#555; margin-bottom:6px;">教师评价</h4>
+            <p style="margin:0; font-size:13px; color:{% if scoring_feedback.IsFinal %}#333{% else %}#ccc{% endif %};">
+                {% if scoring_feedback.IsFinal %}{{ scoring_feedback.Feedback }}{% else %}暂无评价{% endif %}
+            </p>
+        </div>
+    </div>
+</div>
+
+<div style="margin-top:24px;">
+    <a href="{% url 'student_course_detail' course_id %}" class="btn btn-secondary">返回课程详情</a>
+</div>
+{% endblock %}

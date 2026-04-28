@@ -1,0 +1,193 @@
+<!-- templates/course_detail.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">课程详情：{{ course.Name }}</h2>
+<p style="color:#666; font-size:13px; margin-bottom:20px;">{{ course.Description|default:"暂无描述" }}</p>
+<div class="panel-card" style="margin-bottom:14px; padding:12px 14px;">
+    <div style="font-size:13px; color:#334155;">
+        课程邀请码：<span class="soft-chip">{{ course.JoinCode|default:"未生成" }}</span>
+        <span style="color:#64748b; margin-left:6px;">学生可在“加入课程”页通过邀请码快速加入。</span>
+    </div>
+</div>
+<div class="module-header">
+    <a href="{% url 'edit_course' course.CourseID %}" class="btn btn-secondary btn-sm">编辑课程信息</a>
+    <a href="{% url 'course_member_insights' course.CourseID %}" class="btn btn-secondary btn-sm">班级成员画像</a>
+</div>
+
+<div class="module panel-card" style="margin-bottom:24px;">
+    <div class="module-header">
+        <h3 style="margin:0;">协作老师</h3>
+    </div>
+    <div style="font-size:13px; color:#475569; margin-bottom:10px;">
+        当前课程支持多老师独立阅卷与协作管理。
+    </div>
+    <div style="margin-bottom:10px;">
+        {% for m in collaborators %}
+            <span class="soft-chip" style="margin-right:6px; margin-bottom:6px; display:inline-flex; align-items:center; gap:6px;">
+                {{ m.TeacherID.Name }}（{{ m.get_Role_display }}）
+                {% if is_owner and m.Role == "collaborator" %}
+                <form method="post" action="{% url 'remove_course_collaborator' course.CourseID m.TeacherID.TeacherID %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm" style="padding:2px 6px; font-size:11px;">移除</button>
+                </form>
+                {% endif %}
+            </span>
+        {% empty %}
+            <span style="color:#94a3b8;">暂无协作老师</span>
+        {% endfor %}
+    </div>
+    {% if is_owner %}
+    <form method="post" action="{% url 'add_course_collaborator' course.CourseID %}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        {% csrf_token %}
+        <input type="text" name="collaborator_teacher_id" class="form-control" style="max-width:180px;" placeholder="教师ID（可选）">
+        <input type="text" name="collaborator_email" class="form-control" style="max-width:260px;" placeholder="教师邮箱（可选）">
+        <button type="submit" class="btn btn-primary btn-sm">添加协作老师</button>
+    </form>
+    <div style="font-size:12px; color:#64748b; margin-top:6px;">填写教师ID或邮箱其一即可。</div>
+    {% endif %}
+</div>
+
+<!-- 试卷照片管理 -->
+<div class="module panel-card" style="margin-bottom:24px;">
+    <div class="module-header">
+        <h3 style="margin:0;">📷 试卷照片管理</h3>
+        <a href="{% url 'upload_exam_paper_by_course' course.CourseID %}" class="btn btn-primary btn-sm">+ 上传试卷照片</a>
+    </div>
+    <p style="color:#888; font-size:13px; margin-bottom:16px;">
+        上传纸质试卷的照片，系统自动识别其中的文字内容，便于与学生图片作答进行对照评分。
+    </p>
+    <a href="{% url 'course_exam_papers' course.CourseID %}" class="btn btn-secondary btn-sm">
+        查看已上传试卷 →
+    </a>
+</div>
+
+<!-- 学生名单 -->
+<div class="module panel-card" style="margin-bottom:24px;">
+    <div class="module-header">
+        <h3 style="margin:0;">学生名单</h3>
+        <a href="{% url 'add_students' course.CourseID %}" class="btn btn-primary btn-sm">+ 添加学生</a>
+    </div>
+    <form method="POST" action="{% url 'remove_students' course.CourseID %}">
+        {% csrf_token %}
+        <div class="table-responsive">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="select-all-students"></th>
+                    <th>学生ID</th>
+                    <th>姓名</th>
+                    <th>邮箱</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sc in students %}
+                <tr>
+                    <td><input type="checkbox" name="student_ids" class="student-checkbox" value="{{ sc.StudentID.StudentID }}"></td>
+                    <td>{{ sc.StudentID.StudentID }}</td>
+                    <td>{{ sc.StudentID.Name }}</td>
+                    <td>{{ sc.StudentID.Email|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="color:#888;">暂无学生</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div style="margin-top:12px;">
+            <button type="submit" class="btn btn-danger btn-sm">移除选中学生</button>
+        </div>
+    </form>
+</div>
+
+<!-- 试题列表 -->
+<div class="module panel-card">
+    <div class="module-header">
+        <h3 style="margin:0;">试题列表</h3>
+        <a href="{% url 'create_question' course.CourseID %}" class="btn btn-primary btn-sm">+ 创建试题</a>
+    </div>
+    <div style="background:#f6ffed; border:1px solid #b7eb8f; border-radius:10px; padding:12px; margin-bottom:16px;">
+        <div style="font-size:13px; color:#333; margin-bottom:8px;"><strong>快速发布题目</strong>（自动公开给学生）</div>
+        <form method="post" action="{% url 'quick_publish_question' course.CourseID %}">
+            {% csrf_token %}
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <input type="text" name="title" placeholder="题目标题（必填）" class="form-control" style="min-width:220px; flex:1;" required>
+                <input type="text" name="scoring_criteria" placeholder="评分标准（可选）" class="form-control" style="min-width:220px; flex:1;">
+                <select name="question_type" class="form-control" style="max-width:180px;">
+                    <option value="subjective">主观题</option>
+                    <option value="objective">客观题</option>
+                </select>
+            </div>
+            <textarea name="content" rows="3" class="form-control" placeholder="题目内容（必填）" required></textarea>
+            <textarea name="reference_answer" rows="2" class="form-control" placeholder="标准答案（客观题必填，如：1:AC 2:B 3:D；主观题可填要点）" style="margin-top:8px;"></textarea>
+            <div style="margin-top:8px;">
+                <button type="submit" class="btn btn-primary btn-sm">一键发布</button>
+            </div>
+        </form>
+    </div>
+    <form method="POST" action="{% url 'delete_questions' course.CourseID %}">
+        {% csrf_token %}
+        <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="select-all-questions"></th>
+                    <th>试题ID</th>
+                    <th>标题</th>
+                    <th>状态</th>
+                    <th>创建时间</th>
+                    <th style="width:220px;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for question in questions %}
+                <tr>
+                    <td><input type="checkbox" name="question_ids" class="question-checkbox" value="{{ question.QuestionID }}"></td>
+                    <td>{{ question.QuestionID }}</td>
+                    <td>{{ question.Title }}</td>
+                    <td>
+                        <span style="font-size:12px; padding:2px 8px; border-radius:4px; background:{% if question.IsOpen %}#f6ffed; color:#389e0d{% else %}#f5f5f5; color:#888{% endif %}; border:1px solid {% if question.IsOpen %}#b7eb8f{% else %}#ddd{% endif %};">
+                            {{ question.IsOpen|yesno:"公开,封闭" }}
+                        </span>
+                    </td>
+                    <td style="font-size:12px; color:#888;">{{ question.CreatedAt|date:"Y-m-d H:i" }}</td>
+                    <td>
+                        <a href="{% url 'edit_question' course.CourseID question.QuestionID %}" class="btn btn-secondary btn-sm" style="margin-right:4px;">编辑</a>
+                        <a href="{% url 'toggle_question_visibility' course.CourseID question.QuestionID %}" class="btn btn-secondary btn-sm" style="margin-right:4px;">
+                            {{ question.IsOpen|yesno:"封闭,公开" }}
+                        </a>
+                        <a href="{% url 'grade_answers' course.CourseID question.QuestionID %}" class="btn btn-primary btn-sm">去评分</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="color:#888;">暂无试题</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div style="margin-top:12px;">
+            <button type="submit" class="btn btn-danger btn-sm">删除选中的试题</button>
+        </div>
+    </form>
+</div>
+
+<div style="margin-top:24px;">
+    <a href="{% url 'teacher_dashboard' %}" class="btn btn-secondary">返回教师主页</a>
+</div>
+
+<script>
+const selectAllStudents = document.getElementById('select-all-students');
+const studentCheckboxes = document.querySelectorAll('.student-checkbox');
+if (selectAllStudents) {
+    selectAllStudents.addEventListener('change', () => { studentCheckboxes.forEach(cb => { cb.checked = selectAllStudents.checked; }); });
+    studentCheckboxes.forEach(cb => { cb.addEventListener('change', () => { if (!cb.checked) selectAllStudents.checked = false; if (Array.from(studentCheckboxes).every(c => c.checked)) selectAllStudents.checked = true; }); });
+}
+
+const selectAllQuestions = document.getElementById('select-all-questions');
+const questionCheckboxes = document.querySelectorAll('.question-checkbox');
+if (selectAllQuestions) {
+    selectAllQuestions.addEventListener('change', () => { questionCheckboxes.forEach(cb => { cb.checked = selectAllQuestions.checked; }); });
+    questionCheckboxes.forEach(cb => { cb.addEventListener('change', () => { if (!cb.checked) selectAllQuestions.checked = false; if (Array.from(questionCheckboxes).every(c => c.checked)) selectAllQuestions.checked = true; }); });
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,16 @@
+<!-- templates/create_question.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">在课程「{{ course.Name }}」中创建试题</h2>
+<div style="background:#f6ffed; border:1px solid #b7eb8f; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:12px; color:#135200;">
+    建议：客观题请将 <strong>题型</strong> 设为「客观题」并填写 <strong>标准答案</strong>（如 1:AC 2:B 3:D）；主观题可填写参考要点供 AI 判分。
+</div>
+<form method="POST">
+    {% csrf_token %}
+    <div style="max-width:700px;">{{ form.as_p }}</div>
+    <div style="margin-top:24px; display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">确认创建</button>
+        <a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+{% endblock %}

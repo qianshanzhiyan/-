@@ -1,0 +1,69 @@
+<!-- users/templates/view_question.html -->
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="page-title">试题：{{ question.Title }}</h2>
+<label>题目：</label>
+<p>{{ question.Content }}</p>
+{% if linked_exam_papers %}
+<div style="background:#f9f9ff; border:1px solid #e0e0f0; border-radius:8px; padding:10px 12px; margin:10px 0;">
+    <div style="font-size:13px; color:#333; margin-bottom:6px;"><strong>教师关联试卷（本题）</strong></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% for paper in linked_exam_papers %}
+        {% if paper.Image %}
+        <a href="{{ paper.Image.url }}" target="_blank" class="btn btn-secondary btn-sm">试卷{{ forloop.counter }}</a>
+        {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+<hr>
+
+<!-- 显示提交状态 -->
+{% if existing_answer %}
+<p>您已提交答案：{{ existing_answer.SubmittedAt }}</p>
+<hr>
+{% endif %}
+
+<form method="POST" enctype="multipart/form-data">
+    {% if existing_answer %}
+<!-- <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet"> -->
+
+<div class="card mb-3">
+    <div class="card-header">
+        <i class="fas fa-check-circle text-success"></i> <label>上次提交</label>
+    </div>
+    <div class="card-body">
+        {% if student_answer.Content %}
+        <div class="custom-scrollable-content bg-light p-3 border rounded" style="max-height: 250px; overflow-y: auto;">
+            {{ student_answer.Content|linebreaks }}
+        </div>
+        {% else %}
+        <p class="text-muted">暂无内容</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+<hr>
+<h3>{% if existing_answer %}修改答案{% else %}开始作答{% endif %}</h3>
+    <h5 small style="color:dimgrey;">请在下方输入答案、上传 txt/md 文本文件，或直接上传作答图片（作答图可多选多张，最多 20 张）。重新提交会覆盖当前记录。</h5>
+    {% csrf_token %}
+    <div style="background:#f0f5ff; border:1px solid #adc6ff; border-radius:8px; padding:10px; margin-bottom:12px; font-size:12px;">
+        若上传图片，可选择 OCR 引擎：
+        <select name="ocr_engine" class="form-control form-control-sm" style="max-width:280px; margin-top:6px;">
+            <option value="auto">自动（百度 → Tesseract）</option>
+            <option value="baidu_handwriting">百度手写</option>
+            <option value="tesseract">Tesseract</option>
+        </select>
+    </div>
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-success">
+        {% if existing_answer %}
+        {{ '修改并提交'}}
+        {% else %}
+        {{ '提交答案' }}
+        {% endif %}
+    </button>
+    <a href="{% url 'student_course_detail' question.CourseID.CourseID %}" class="btn btn-secondary">取消</a>
+</form>
+{% endblock %}

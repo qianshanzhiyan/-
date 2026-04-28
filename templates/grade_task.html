@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+
+{% block title %}批改 - {{ task.StudentName }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>✏️ 批改任务</h2>
+        <p class="text-muted">
+            学生：{{ task.StudentName }} |
+            试卷：{{ task.QuestionID.PaperID.Name }} |
+            第 {{ task.QuestionID.QuestionNo }} 题 |
+            满分：{{ task.QuestionID.FullScore }} 分
+        </p>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header">
+                学生作答
+                <button class="btn btn-sm btn-secondary float-right" onclick="toggleZoom()"><i class="fas fa-magnifying-glass"></i> 缩放</button>
+            </div>
+            <div class="card-body">
+                {% if task.AnswerImages %}
+                <div class="main-viewer">
+                    <img src="/media/{{ task.AnswerImages.0.path }}" id="mainImage" class="exam-image">
+                </div>
+
+                {% if task.AnswerImages|length > 1 %}
+                <div class="thumbnail-grid mt-3">
+                    {% for img in task.AnswerImages %}
+                    <div class="thumbnail-item {% if forloop.first %}active{% endif %}" onclick="showImage('{{ img.path }}', this)">
+                        <img src="/media/{{ img.path }}">
+                        <div class="p-2 text-center">
+                            <small>第 {{ forloop.counter }} 页</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="mt-3">
+                    <label><strong>上传更多作答图片</strong></label>
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="file" name="image" id="imageInput" class="form-control" accept="image/*">
+                        <button type="button" class="btn btn-sm btn-primary mt-2" onclick="uploadImage()">上传</button>
+                    </form>
+                </div>
+                {% else %}
+                <div class="alert alert-warning">
+                    暂无学生作答图片
+                </div>
+                <div class="mt-3">
+                    <label><strong>上传学生作答图片</strong></label>
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="file" name="image" id="imageInput" class="form-control" accept="image/*">
+                        <button type="button" class="btn btn-sm btn-primary mt-2" onclick="uploadImage()">上传</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header">
+                题目信息
+            </div>
+            <div class="card-body">
+                <h5>第 {{ task.QuestionID.QuestionNo }} 题</h5>
+                <p>{{ task.QuestionID.Content }}</p>
+                <hr>
+                <p><strong>满分：</strong> {{ task.QuestionID.FullScore }} 分</p>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">
+                {% if task.Status == 'graded' %}评分结果{% else %}给出评分{% endif %}
+            </div>
+            <div class="card-body">
+                {% if task.Status == 'graded' %}
+                {% with task.feedbacks.first as fb %}
+                <div class="alert alert-success">
+                    <h4>得分：{{ fb.Score }} 分</h4>
+                </div>
+                {% if fb.Comment %}
+                <div class="mt-3">
+                    <strong>评语：</strong>
+                    <p>{{ fb.Comment }}</p>
+                </div>
+                {% endif %}
+                <div class="mt-3 text-muted">
+                    <small>批改教师：{{ fb.TeacherID.Name }}</small><br>
+                    <small>批改时间：{{ fb.CreatedAt|date:"Y-m-d H:i" }}</small>
+                </div>
+                {% endwith %}
+                {% else %}
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="form-group">
+                        <label><strong>分数</strong></label>
+                        <div class="input-group">
+                            <input type="number" name="score" class="form-control form-control-lg" 
+                                   min="0" max="{{ task.QuestionID.FullScore }}" step="0.5" 
+                                   placeholder="0" required>
+                            <div class="input-group-append">
+                                <span class="input-group-text">/ {{ task.QuestionID.FullScore }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label><strong>评语（可选）</strong></label>
+                        <textarea name="comment" class="form-control" rows="4" 
+                                  placeholder="输入评语，如：思路清晰，但计算有误..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg btn-block">
+                        提交评分
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="mt-3">
+            <a href="{% url 'grading_task_list' %}" class="btn btn-secondary btn-block">
+                返回任务列表
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let isZoomed = false;
+
+function showImage(path, el) {
+    document.getElementById('mainImage').src = '/media/' + path;
+    document.querySelectorAll('.thumbnail-item').forEach(item => item.classList.remove('active'));
+    el.classList.add('active');
+}
+
+function toggleZoom() {
+    const img = document.getElementById('mainImage');
+    isZoomed = !isZoomed;
+    if (isZoomed) {
+        img.style.maxHeight = 'none';
+        img.style.cursor = 'zoom-out';
+    } else {
+        img.style.maxHeight = '600px';
+        img.style.cursor = 'zoom-in';
+    }
+}
+
+function uploadImage() {
+    const input = document.getElementById('imageInput');
+    const file = input.files[0];
+    if (!file) {
+        alert('请选择图片');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    fetch('{% url "upload_answer_image" task.TaskID %}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('上传失败：' + data.error);
+        }
+    })
+    .catch(err => {
+        alert('上传失败');
+        console.error(err);
+    });
+}
+</script>
+{% endblock %}

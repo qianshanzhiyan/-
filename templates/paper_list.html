@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}试卷列表 - MMStar 慧评星{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">
+        <i class="fas fa-file-alt" style="color: var(--primary); margin-right: 12px;"></i>
+        试卷列表
+    </h1>
+    <p class="page-subtitle">管理您上传的所有试卷</p>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fas fa-list" style="color: var(--primary); margin-right: 8px;"></i>所有试卷</h5>
+        <a href="{% url 'upload_exam_paper' %}" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus"></i> 上传新试卷
+        </a>
+    </div>
+    <div class="card-body">
+        {% if papers %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>试卷名称</th>
+                        <th>图片数量</th>
+                        <th>题目数</th>
+                        <th>状态</th>
+                        <th>上传时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for paper in papers %}
+                    <tr>
+                        <td><span class="badge badge-primary">{{ paper.PaperID }}</span></td>
+                        <td>
+                            <a href="{% url 'paper_detail' paper.PaperID %}" style="color: #fff; font-weight: 600;">
+                                {{ paper.Name }}
+                            </a>
+                        </td>
+                        <td><i class="fas fa-images" style="margin-right: 4px; color: var(--primary);"></i>{{ paper.Images|length }}</td>
+                        <td><i class="fas fa-question-circle" style="margin-right: 4px; color: var(--secondary);"></i>{{ paper.questions.count }}</td>
+                        <td>
+                            {% if paper.IsSplit %}
+                            <span class="badge badge-success">已拆分</span>
+                            {% else %}
+                            <span class="badge badge-warning">未拆分</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted">{{ paper.UploadedAt|date:"Y-m-d H:i" }}</td>
+                        <td>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <a href="{% url 'paper_detail' paper.PaperID %}" class="btn btn-secondary btn-sm">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'split_questions' paper.PaperID %}" class="btn btn-primary btn-sm">
+                                    <i class="fas fa-cut"></i> 拆分
+                                </a>
+                                <a href="{% url 'batch_import_tasks' paper.PaperID %}" class="btn btn-success btn-sm">
+                                    <i class="fas fa-file-import"></i> 导入
+                                </a>
+                                <a href="{% url 'delete_paper' paper.PaperID %}" class="btn btn-danger btn-sm" onclick="return confirm('确定删除这份试卷？')">
+                                    <i class="fas fa-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="icon"><i class="fas fa-file-upload"></i></div>
+            <h3>暂无试卷</h3>
+            <p>点击上方按钮，上传您的第一份试卷</p>
+            <a href="{% url 'upload_exam_paper' %}" class="btn btn-primary" style="margin-top: 16px;">
+                <i class="fas fa-cloud-upload-alt"></i> 上传试卷
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

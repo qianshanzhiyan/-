@@ -1,0 +1,177 @@
+<!-- templates/course_exam_papers.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<h2 class="page-title">试卷照片管理</h2>
+
+<div class="toolbar">
+    <div>
+        <span class="muted-note">课程：<strong>{{ course.Name }}</strong></span>
+    </div>
+    <div class="toolbar-actions">
+        <a href="{% url 'upload_exam_paper_by_course' course.CourseID %}" class="btn btn-primary btn-sm">
+            + 上传新试卷
+        </a>
+        <a href="{% url 'course_paper_sets' course.CourseID %}" class="btn btn-secondary btn-sm">
+            试卷库/答案库
+        </a>
+        <a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary btn-sm">
+            ← 返回课程
+        </a>
+    </div>
+</div>
+
+<div class="soft-block" style="margin-bottom:14px;">
+    <div style="font-size:13px; color:#475569;">
+        当前页面按「试卷库（整套）」展示。每套试卷聚合为一条记录，点击「进入整套管理」查看该套内所有图片与识别细节。
+    </div>
+</div>
+
+{% if paper_sets %}
+<div class="soft-block" style="margin-bottom:14px;">
+    <div style="font-size:13px; color:#333; margin-bottom:8px;">
+        <strong>试卷库 / 答案库</strong>（最近 {{ paper_sets|length }} 套）
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% for ps in paper_sets|slice:":8" %}
+        <span class="soft-chip">
+            {{ ps.Code }} · {{ ps.Name }} · {{ ps.Status }}
+        </span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if recent_drafts %}
+<div style="margin-bottom:14px;">
+    <details>
+        <summary style="cursor:pointer; color:#5b4ea3; font-size:13px;">
+            查看最近自动提炼题目（{{ recent_drafts|length }}）
+        </summary>
+        <div style="margin-top:10px; border:1px solid #ececf4; border-radius:8px; max-height:220px; overflow:auto;">
+            <table class="table-clean" style="margin:0;">
+                <thead>
+                    <tr>
+                        <th style="width:110px;">试卷库</th>
+                        <th style="width:70px;">题号</th>
+                        <th style="width:70px;">题型</th>
+                        <th>题干预览</th>
+                        <th style="width:90px;">状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in recent_drafts %}
+                    <tr>
+                        <td>{{ d.PaperSetID.Code }}</td>
+                        <td>{{ d.QuestionNo }}</td>
+                        <td>{% if d.QuestionType == 'objective' %}客观题{% else %}主观题{% endif %}</td>
+                        <td>{{ d.StemText|truncatechars:70 }}</td>
+                        <td>{{ d.Status }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+</div>
+{% endif %}
+
+{% if paper_set_rows %}
+<div class="panel-card" style="padding:10px; margin-bottom:14px;">
+    <table class="table-clean">
+        <thead>
+            <tr>
+                <th>试卷库</th>
+                <th>封面</th>
+                <th>图片页数</th>
+                <th>识别统计</th>
+                <th>最近上传</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in paper_set_rows %}
+            <tr>
+                <td>
+                    <div style="font-weight:600; color:#1f2937;">{{ row.paper_set.Code }}</div>
+                    <div style="font-size:12px; color:#64748b;">{{ row.paper_set.Name }}</div>
+                </td>
+                <td>
+                    {% if row.cover.Image %}
+                    <a href="{{ row.cover.Image.url }}" target="_blank">
+                        <img src="{{ row.cover.Image.url }}" style="width:100px; max-height:72px; object-fit:cover; border-radius:6px; border:1px solid #e8e8f0;">
+                    </a>
+                    {% else %}
+                    <span style="color:#9ca3af;">无图</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.page_count }}</td>
+                <td>
+                    <span class="badge bg-success">成功 {{ row.success_count }}</span>
+                    <span class="badge bg-secondary">待识别 {{ row.pending_count }}</span>
+                    <span class="badge bg-danger">失败 {{ row.failed_count }}</span>
+                </td>
+                <td>{% if row.latest_uploaded_at %}{{ row.latest_uploaded_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                <td>
+                    <a class="btn btn-secondary btn-sm" href="{% url 'paper_set_detail' course.CourseID row.paper_set.PaperSetID %}">进入整套管理</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div style="text-align:center; padding:60px 0; color:#999;">
+    <div style="font-size:48px; margin-bottom:16px;">📷</div>
+    <p>暂无上传的试卷照片</p>
+    <a href="{% url 'upload_exam_paper_by_course' course.CourseID %}" class="btn btn-primary">
+        上传第一张试卷
+    </a>
+</div>
+{% endif %}
+
+{% if loose_papers %}
+<details class="panel-card" style="margin-top:14px;">
+    <summary style="cursor:pointer; font-weight:600;">历史未分组图片（{{ loose_papers|length }}）</summary>
+    <form method="POST" action="{% url 'delete_exam_papers' %}" style="margin-top:10px;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'course_exam_papers' course.CourseID %}">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="select-all-loose"></th>
+                    <th>ID</th>
+                    <th>缩略图</th>
+                    <th>备注</th>
+                    <th>OCR状态</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for paper in loose_papers %}
+                <tr>
+                    <td><input type="checkbox" name="paper_ids" class="loose-cb" value="{{ paper.PaperID }}"></td>
+                    <td>{{ paper.PaperID }}</td>
+                    <td>{% if paper.Image %}<a href="{{ paper.Image.url }}" target="_blank"><img src="{{ paper.Image.url }}" style="width:90px; max-height:72px; object-fit:cover; border-radius:6px; border:1px solid #e8e8f0;"></a>{% else %}—{% endif %}</td>
+                    <td>{{ paper.Description|default:"—" }}</td>
+                    <td>{{ paper.OcrStatus }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <div style="margin-top:10px;">
+            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('确定要删除选中的图片吗？')">删除选中图片</button>
+        </div>
+    </form>
+</details>
+<script>
+const selectAllLoose = document.getElementById('select-all-loose');
+const looseCbs = document.querySelectorAll('.loose-cb');
+if (selectAllLoose) {
+    selectAllLoose.addEventListener('change', function() {
+        looseCbs.forEach(cb => cb.checked = selectAllLoose.checked);
+    });
+}
+</script>
+{% endif %}
+{% endblock %}

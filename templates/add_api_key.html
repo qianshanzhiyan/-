@@ -1,0 +1,13 @@
+<!-- templates/add_api_key.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">新增 API KEY 分配</h2>
+<form method="POST">
+    {% csrf_token %}
+    <div style="max-width:520px;">{{ form.as_p }}</div>
+    <div style="margin-top:24px; display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">确认添加</button>
+        <a href="{% url 'api_key_management' %}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+{% endblock %}

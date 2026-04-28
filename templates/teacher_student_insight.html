@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="page-title">学生个人学情画像</h2>
+<p class="section-subtle">
+    课程：<strong>{{ course.Name }}</strong> ｜ 学生：<strong>{{ student.Name }}</strong>（{{ student.StudentID }}）
+</p>
+
+<div class="kpi-grid" style="margin-bottom:16px;">
+    <div class="kpi-item" style="background:#f6ffed; border-color:#b7eb8f;">
+        <div class="k-label">总分</div>
+        <div class="k-value" style="color:#389e0d;">{{ total_score }}/{{ total_full }}</div>
+    </div>
+    <div class="kpi-item" style="background:#f0f5ff; border-color:#adc6ff;">
+        <div class="k-label">综合得分率</div>
+        <div class="k-value" style="color:#1d39c4;">{{ avg_rate }}%</div>
+    </div>
+</div>
+
+<div class="module-header">
+    <a href="{% url 'course_member_insights' course.CourseID %}" class="btn btn-secondary btn-sm">返回成员总览</a>
+    <a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary btn-sm">返回课程详情</a>
+</div>
+
+<div class="panel-card" style="margin-bottom:16px;">
+    <h4 style="margin-top:0;">知识点薄弱项（个人）</h4>
+    {% if weak_points %}
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% for p in weak_points %}
+        <span style="font-size:12px; background:#fff1f0; color:#cf1322; border:1px solid #ffa39e; border-radius:14px; padding:4px 10px;">
+            {{ p.name }}：{{ p.avg_rate }}%
+        </span>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p style="color:#888;">暂无可分析的知识点数据</p>
+    {% endif %}
+</div>
+
+<div class="panel-card" style="padding:10px;">
+<table class="table-clean">
+    <thead>
+        <tr>
+            <th>题目ID</th>
+            <th>题目标题</th>
+            <th>题型</th>
+            <th>分数</th>
+            <th>得分率</th>
+            <th>提交时间</th>
+            <th>状态</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in rows %}
+        <tr>
+            <td>{{ r.question.QuestionID }}</td>
+            <td>{{ r.question.Title }}</td>
+            <td>{% if r.question.QuestionType == 'objective' %}客观题{% else %}主观题{% endif %}</td>
+            <td>
+                {% if r.score is not None %}
+                {{ r.score }} / {{ r.full }}
+                {% else %}
+                —
+                {% endif %}
+            </td>
+            <td>{% if r.rate is not None %}{{ r.rate }}%{% else %}—{% endif %}</td>
+            <td>{% if r.submitted_at %}{{ r.submitted_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+            <td>
+                {% if r.feedback %}
+                <span class="badge bg-success">已评分</span>
+                {% elif r.answer %}
+                <span class="badge bg-warning text-dark">已提交未评分</span>
+                {% else %}
+                <span class="badge bg-light text-dark">未提交</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

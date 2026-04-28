@@ -1,0 +1,77 @@
+<!-- templates/join_course.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">加入课程</h2>
+<form method="POST" style="max-width:500px; margin-bottom:18px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="join_by_code">
+    <div class="form-group">
+        <label>课程邀请码（推荐）</label>
+        <input type="text" name="join_code" class="input-field" placeholder="输入老师分享的邀请码，如 8A12BC34">
+    </div>
+    <div style="display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">一键加入</button>
+    </div>
+</form>
+<form method="POST" style="max-width:500px; margin-bottom:32px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="search">
+    <div class="form-group">
+        <label>搜索课程（课程ID或名称）</label>
+        <input type="text" name="course_search" class="input-field" value="{{ course_search|default:'' }}" required placeholder="请输入课程ID或名称">
+    </div>
+    <div style="display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">搜索</button>
+        <a href="{% url 'student_dashboard' %}" class="btn btn-secondary">返回</a>
+    </div>
+</form>
+
+{% if courses is not None %}
+<h3 style="font-size:15px; font-weight:600; margin-bottom:16px;">搜索结果</h3>
+<form method="POST">
+    {% csrf_token %}
+    <div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th style="width:40px;">选择</th>
+                <th>课程ID</th>
+                <th>邀请码</th>
+                <th>课程名称</th>
+                <th>描述</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for course in courses %}
+            <tr>
+                <td><input type="radio" name="selected_course" value="{{ course.CourseID }}" required></td>
+                <td>{{ course.CourseID }}</td>
+                <td>{{ course.JoinCode|default:"—" }}</td>
+                <td>{{ course.Name }}</td>
+                <td style="text-align:left;">{{ course.Description|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="color:#888;">未找到相关课程</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if courses %}
+    <div style="display:flex; gap:12px; margin-top:16px;">
+        <button type="submit" formaction="{% url 'confirm_join_course' 0 %}" id="confirm_join_button" class="btn btn-primary" disabled>确认加入</button>
+        <a href="{% url 'student_dashboard' %}" class="btn btn-secondary">取消</a>
+    </div>
+    {% endif %}
+</form>
+<script>
+const radios = document.getElementsByName('selected_course');
+const confirmBtn = document.getElementById('confirm_join_button');
+for (const rb of radios) {
+    rb.addEventListener('change', function () {
+        confirmBtn.setAttribute('formaction', '/confirm_join_course/' + this.value + '/');
+        confirmBtn.disabled = false;
+    });
+}
+</script>
+{% endif %}
+{% endblock %}

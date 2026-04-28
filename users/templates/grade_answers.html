@@ -1,0 +1,100 @@
+<!-- users/templates/grade_answers.html -->
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<h2 class="page-title">评分试题：{{ question.Title }}</h2>
+<div style="background:#f9f9fc; border-radius:8px; padding:14px 20px; margin-bottom:24px; border:1px solid #ebebf0;">
+    <p style="margin:0; font-size:13px; color:#555; line-height:1.6;">{{ question.Content|truncatechars:120 }}</p>
+    <p style="margin:8px 0 0 0; font-size:12px; color:#666;">
+        题型：{{ question.QuestionType|default:"subjective" }}；
+        {% if question.ReferenceAnswer %}标准答案已配置{% else %}标准答案未配置{% endif %}
+    </p>
+    <p style="margin:6px 0 0 0; font-size:12px; color:#666;">
+        {% if linked_exam_paper %}
+        已关联试卷：{{ linked_exam_paper.Description|default:"未填写备注" }}（{{ linked_exam_paper.UploadedAt|date:"Y-m-d H:i" }}）
+        {% else %}
+        未关联教师试卷（建议在上传试卷时绑定到本题）
+        {% endif %}
+    </p>
+    {% if has_image_answers %}
+    <p style="margin:6px 0 0 0; font-size:12px; color:#ad6800;">本题存在图片作答，建议选择支持视觉的 GPT 模型版本（如带 4o / vision / vl 标识）。</p>
+    {% endif %}
+</div>
+
+<!-- 批量评分控制条 -->
+<div style="background:#fff; border:1px solid #ebebf0; border-radius:10px; padding:16px 20px; margin-bottom:24px; display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:280px;">
+        <label style="font-size:13px; font-weight:500; white-space:nowrap;">选择大模型</label>
+        <select id="model_choice" class="input-field" style="max-width:320px;">
+            {% for key in teacher_api_keys %}
+            <option value="{{ key.KeyID }}">{{ key.Model }}: {{ key.Version }}</option>
+            {% empty %}
+            <option value="" disabled>无可用的大模型</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="button" id="batch-grade-btn" class="btn btn-primary" style="white-space:nowrap;">批量智能评分</button>
+</div>
+<p style="font-size:12px; color:#cf2222; margin-bottom:20px;">提示：先勾选要评分的学生答案，再点「批量智能评分」。评分需等待约 10～60 秒，请勿重复点击。</p>
+
+<div class="table-responsive">
+<table>
+    <thead>
+        <tr>
+            <th style="width:40px;"><input type="checkbox" id="select-all-answers"></th>
+            <th>答案ID</th>
+            <th>学生ID</th>
+            <th>姓名</th>
+            <th>当前分数</th>
+            <th>提交时间</th>
+            <th>评价</th>
+            <th>发布</th>
+            <th style="width:140px;">操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in answer_feedbacks %}
+        <tr id="row-{{ item.answer.AnswerID }}">
+            <td><input type="checkbox" class="answer-checkbox" value="{{ item.answer.AnswerID }}"></td>
+            <td>{{ item.answer.AnswerID }}</td>
+            <td>{{ item.answer.StudentID.StudentID }}</td>
+            <td>{{ item.answer.StudentID.Name }}</td>
+            <td>
+                {% if item.cur_feedback and item.cur_feedback.Score %}
+                    <span style="font-weight:600; color:#5b4ea3;">{{ item.cur_feedback.Score }}</span>
+                {% else %}
+                    <span style="color:#ccc;">—</span>
+                {% endif %}
+            </td>
+            <td style="font-size:12px; color:#888;">{{ item.answer.SubmittedAt|date:"Y-m-d H:i" }}</td>
+            <td>
+                <span style="font-size:12px; padding:2px 8px; border-radius:4px; background:{% if item.has_feedback %}#f6ffed; color:#389e0d{% else %}#f5f5f5; color:#888{% endif %}; border:1px solid {% if item.has_feedback %}#b7eb8f{% else %}#ddd{% endif %};">
+                    {% if item.has_feedback %}已评价{% else %}未评价{% endif %}
+                </span>
+            </td>
+            <td>
+                <span style="font-size:12px; padding:2px 8px; border-radius:4px; background:{% if item.answer.ConfirmedAt %}#f6ffed; color:#389e0d{% else %}#f5f5f5; color:#888{% endif %}; border:1px solid {% if item.answer.ConfirmedAt %}#b7eb8f{% else %}#ddd{% endif %};">
+                    {% if item.answer.ConfirmedAt %}已发布{% else %}未发布{% endif %}
+                </span>
+            </td>
+            <td>
+                <a href="{% url 'view_and_grade_answer' course.CourseID question.QuestionID item.answer.AnswerID %}" class="btn btn-secondary btn-sm">查看</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" style="color:#888;">暂无学生提交的答案</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+{{ course.CourseID|json_script:"course-id" }}
+{{ question.QuestionID|json_script:"question-id" }}
+<input type="hidden" id="question-type" value="{{ question.QuestionType|default:'subjective' }}">
+<div id="batch-grade-config" data-batch-url="{% url 'batch_ai_grade' course.CourseID question.QuestionID %}" hidden></div>
+<script src="{% static 'js/grade_answers.js' %}"></script>
+
+<div style="margin-top:24px;">
+    <a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary">返回课程详情</a>
+</div>
+{% endblock %}

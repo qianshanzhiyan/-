@@ -1,0 +1,86 @@
+<!-- templates/api_key_management.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">API KEY 管理</h2>
+
+<div style="margin-bottom:20px;">
+    <a href="{% url 'add_api_key' %}" class="btn btn-primary btn-sm">+ 新增分配</a>
+</div>
+
+<form method="POST" action="{% url 'delete_api_keys' %}">
+    {% csrf_token %}
+    <div class="table-responsive">
+    <table>
+        <thead>
+            <tr>
+                <th style="width:40px;"><input type="checkbox" id="select-all-keys"></th>
+                <th>KeyID</th>
+                <th>教师姓名</th>
+                <th>模型</th>
+                <th>版本号</th>
+                <th>API Key 值</th>
+                <th>状态</th>
+                <th style="width:200px;">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for key in api_keys %}
+            <tr>
+                <td><input type="checkbox" name="key_ids" class="key-checkbox" value="{{ key.KeyID }}"></td>
+                <td>{{ key.KeyID }}</td>
+                <td>{{ key.TeacherID.Name }}</td>
+                <td>
+                    <span style="font-size:12px; padding:2px 8px; border-radius:4px; background:#f0f0ff; color:#5b4ea3; border:1px solid #c0b8f0; font-weight:500;">{{ key.Model }}</span>
+                </td>
+                <td style="font-size:13px; color:#555;">{{ key.Version }}</td>
+                <td>
+                    <span class="api-key-value" data-key="{{ key.KeyValue }}" style="font-family:monospace; font-size:11px; color:#888;">••••••••••••</span>
+                    <button type="button" class="btn btn-secondary btn-sm toggle-api-key" style="margin-left:6px;">显示</button>
+                </td>
+                <td>
+                    <a href="{% url 'toggle_api_key_status' key.KeyID %}" class="btn btn-sm" style="background:{% if key.Status %}#f6ffed; color:#389e0d{% else %}#f5f5f5; color:#888{% endif %}; border:1px solid {% if key.Status %}#b7eb8f{% else %}#ddd{% endif %};">
+                        {% if key.Status %}启用{% else %}禁用{% endif %}
+                    </a>
+                </td>
+                <td>
+                    <a href="{% url 'edit_api_key' key.KeyID %}" class="btn btn-secondary btn-sm">编辑</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" style="color:#888;">暂无 API Key 分配</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <div style="margin-top:12px;">
+        <button type="submit" class="btn btn-danger btn-sm">删除选中的 API Key</button>
+    </div>
+</form>
+
+<div style="margin-top:24px;">
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">返回管理员主页</a>
+</div>
+
+<script>
+const selectAllKeys = document.getElementById('select-all-keys');
+const keyCheckboxes = document.querySelectorAll('.key-checkbox');
+if (selectAllKeys) {
+    selectAllKeys.addEventListener('change', () => { keyCheckboxes.forEach(cb => { cb.checked = selectAllKeys.checked; }); });
+    keyCheckboxes.forEach(cb => { cb.addEventListener('change', () => { if (!cb.checked) selectAllKeys.checked = false; if (Array.from(keyCheckboxes).every(c => c.checked)) selectAllKeys.checked = true; }); });
+}
+
+document.querySelectorAll('.toggle-api-key').forEach(function (button) {
+    button.addEventListener('click', function () {
+        const span = this.previousElementSibling;
+        const key = span.getAttribute('data-key');
+        if (span.textContent === '••••••••••••') {
+            span.textContent = key;
+            this.textContent = '隐藏';
+        } else {
+            span.textContent = '••••••••••••';
+            this.textContent = '显示';
+        }
+    });
+});
+</script>
+{% endblock %}

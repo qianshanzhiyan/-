@@ -1,0 +1,18 @@
+<!-- users/templates/edit_prompt.html -->
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="page-title">编辑试题 Prompt：{{ question.Title }}</h2>
+<div style="background:#f9f9fc; border-radius:8px; padding:16px 20px; margin-bottom:24px; border:1px solid #ebebf0;">
+    <p style="margin:6px 0; font-size:13px;"><strong>所属课程：</strong><span style="color:#555;">{{ question.CourseID.Name }}</span></p>
+    <p style="margin:6px 0; font-size:13px;"><strong>试题内容：</strong><span style="color:#555;">{{ question.Content|truncatechars:60 }}</span></p>
+    <p style="margin:6px 0; font-size:13px;"><strong>评分标准：</strong><span style="color:#555;">{{ question.ScoringCriteria|default:"无" }}</span></p>
+</div>
+<form method="POST">
+    {% csrf_token %}
+    <div style="max-width:700px;">{{ form.as_p }}</div>
+    <div style="margin-top:24px; display:flex; gap:12px;">
+        <button type="submit" class="btn btn-primary">确认修改</button>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+{% endblock %}

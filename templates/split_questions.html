@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+
+{% block title %}拆分题目{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>✂️ 拆分题目</h2>
+        <p class="text-muted">将试卷 "{{ paper.Name }}" 按题号拆分为独立题目</p>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                试卷图片（点击查看大图）
+            </div>
+            <div class="card-body">
+                {% if images %}
+                <div class="main-viewer">
+                    <img src="/media/{{ images.0.path }}" id="mainImage" class="exam-image" style="cursor: pointer;" onclick="toggleZoom()">
+                </div>
+
+                {% if images|length > 1 %}
+                <div class="thumbnail-grid mt-3">
+                    {% for img in images %}
+                    <div class="thumbnail-item {% if forloop.first %}active{% endif %}" onclick="showImage('{{ img.path }}', this)">
+                        <img src="/media/{{ img.path }}">
+                        <div class="p-2 text-center">
+                            <small>第 {{ forloop.counter }} 页</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% else %}
+                <p class="text-muted">暂无图片</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                题目设置
+            </div>
+            <div class="card-body">
+                <form method="post" id="splitForm">
+                    {% csrf_token %}
+                    <div id="questionsContainer">
+                        <!-- 动态添加题目 -->
+                    </div>
+
+                    <button type="button" class="btn btn-secondary btn-block mt-3" onclick="addQuestion()">
+                        + 添加题目
+                    </button>
+
+                    <input type="hidden" name="questions_data" id="questionsData">
+
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-success btn-lg btn-block">
+                            保存拆分结果
+                        </button>
+                        <a href="{% url 'paper_detail' paper.PaperID %}" class="btn btn-secondary btn-block mt-2">
+                            返回
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">
+        <strong>使用说明</strong>
+    </div>
+    <div class="card-body">
+        <ol>
+            <li>在左侧查看试卷图片，了解各题内容</li>
+            <li>点击"添加题目"，输入题号、题目内容（从试卷图片中提取）和满分分值</li>
+            <li>可以添加多道题目，系统会按题号排序</li>
+            <li>点击"保存拆分结果"完成操作</li>
+        </ol>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let questions = [];
+let questionCounter = 0;
+
+function addQuestion(questionNo='', content='', fullScore=10) {
+    questionCounter++;
+    const id = questionCounter;
+    const html = `
+        <div class="question-card" id="question_${id}">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5>题目 #<span class="q-num">${questions.length + 1}</span></h5>
+                <button type="button" class="btn btn-sm btn-danger" onclick="removeQuestion(${id})">删除</button>
+            </div>
+            <div class="form-group mt-2">
+                <label>题号</label>
+                <input type="number" class="form-control q-no" value="${questionNo || questions.length + 1}" min="1" required>
+            </div>
+            <div class="form-group">
+                <label>题目内容</label>
+                <textarea class="form-control q-content" rows="3" placeholder="从试卷图片中提取题目内容..." required>${content}</textarea>
+            </div>
+            <div class="form-group">
+                <label>满分分值</label>
+                <input type="number" class="form-control q-score" value="${fullScore}" min="1" step="0.5" required>
+            </div>
+        </div>
+    `;
+    questions.push({id, html});
+    renderQuestions();
+}
+
+function removeQuestion(id) {
+    questions = questions.filter(q => q.id !== id);
+    renderQuestions();
+}
+
+function renderQuestions() {
+    const container = document.getElementById('questionsContainer');
+    container.innerHTML = questions.map((q, i) => {
+        return q.html.replace('class="q-num">' + (i + 1), 'class="q-num">' + (i + 1));
+    }).join('');
+}
+
+function showImage(path, el) {
+    document.getElementById('mainImage').src = '/media/' + path;
+    document.querySelectorAll('.thumbnail-item').forEach(item => item.classList.remove('active'));
+    el.classList.add('active');
+}
+
+// 初始化添加一个问题
+addQuestion();
+
+document.getElementById('splitForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const questionsData = questions.map((q, index) => {
+        const card = document.getElementById('question_' + q.id);
+        return {
+            question_no: parseInt(card.querySelector('.q-no').value),
+            content: card.querySelector('.q-content').value,
+            full_score: parseFloat(card.querySelector('.q-score').value)
+        };
+    });
+
+    document.getElementById('questionsData').value = JSON.stringify(questionsData);
+    this.submit();
+});
+</script>
+{% endblock %}

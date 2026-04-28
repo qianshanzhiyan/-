@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="page-title">班级成员学情总览</h2>
+<p class="section-subtle">课程：<strong>{{ course.Name }}</strong> ｜ 题目数：{{ total_question_count }}</p>
+
+<div class="module-header">
+    <a href="{% url 'course_detail' course.CourseID %}" class="btn btn-secondary btn-sm">返回课程详情</a>
+</div>
+
+<div class="panel-card" style="padding:10px;">
+<table class="table-clean">
+    <thead>
+        <tr>
+            <th>学生ID</th>
+            <th>姓名</th>
+            <th>邮箱</th>
+            <th>总分</th>
+            <th>得分率</th>
+            <th>完成进度</th>
+            <th>风险等级</th>
+            <th>最近提交</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in member_rows %}
+        <tr>
+            <td>{{ r.student.StudentID }}</td>
+            <td>{{ r.student.Name }}</td>
+            <td>{{ r.student.Email|default:"—" }}</td>
+            <td>{{ r.total_score }}</td>
+            <td>{{ r.avg_rate }}%</td>
+            <td>{{ r.submitted_count }} 题 / {{ total_question_count }}（{{ r.progress }}%）</td>
+            <td>
+                {% if r.level == "风险" %}
+                <span class="badge bg-danger">风险</span>
+                {% elif r.level == "关注" %}
+                <span class="badge bg-warning text-dark">关注</span>
+                {% else %}
+                <span class="badge bg-success">良好</span>
+                {% endif %}
+            </td>
+            <td>{% if r.last_submit %}{{ r.last_submit|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+            <td>
+                <a class="btn btn-secondary btn-sm" href="{% url 'teacher_student_insight' course.CourseID r.student.StudentID %}">查看个人画像</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" style="color:#888;">暂无成员数据</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

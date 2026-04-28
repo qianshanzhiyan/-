@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="page-title">试卷库详情</h2>
+<p class="section-subtle">
+    课程：<strong>{{ course.Name }}</strong> ｜ 编码：<strong>{{ paper_set.Code }}</strong>
+</p>
+
+<div class="module-header">
+    <a href="{% url 'course_paper_sets' course.CourseID %}" class="btn btn-secondary btn-sm">返回试卷库列表</a>
+    <a href="{% url 'course_exam_papers' course.CourseID %}" class="btn btn-secondary btn-sm">查看试卷图片页</a>
+</div>
+
+<div class="kpi-grid" style="margin-bottom:14px;">
+    <div class="kpi-item"><div class="k-label">状态</div><div class="k-value" style="font-size:20px;">{{ paper_set.Status }}</div></div>
+    <div class="kpi-item"><div class="k-label">图片页数</div><div class="k-value">{{ detail_summary.page_count }}</div></div>
+    <div class="kpi-item"><div class="k-label">提炼题目</div><div class="k-value">{{ detail_summary.draft_count }}</div></div>
+    <div class="kpi-item"><div class="k-label">答案条目</div><div class="k-value">{{ detail_summary.answer_count }}</div></div>
+</div>
+
+<div class="panel-card" style="margin-bottom:14px;">
+    <div style="font-size:13px; color:#4b5563; margin-bottom:8px;">
+        <strong>上传/导入本套试卷答案</strong>
+    </div>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="import_answers">
+        <div class="form-group">
+            <label for="id_answer_text">答案文本（可直接粘贴）</label>
+            <textarea id="id_answer_text" name="answer_text" class="form-control" rows="6" placeholder="支持多种格式：&#10;1:A&#10;2) BCD&#10;第3题：A&#10;4: 进程切换需要保存现场"></textarea>
+            <small style="color:#6b7280;">可粘贴文本，也可上传文件/图片；若都提供，优先使用文本框内容。</small>
+        </div>
+        <div class="form-group">
+            <label for="id_answer_file">答案文件或答案图片（可选）</label>
+            <input id="id_answer_file" type="file" name="answer_file" class="form-control-file" accept=".txt,.md,.csv,.json,.jpg,.jpeg,.png,.bmp,.webp,text/plain,application/json,text/csv,image/*">
+            <small style="color:#6b7280;">支持 txt / md / csv / json；也支持答案图片（将自动 OCR）。</small>
+        </div>
+        <div class="form-group">
+            <label for="id_answer_files">批量上传（推荐，支持多张答案照片）</label>
+            <input id="id_answer_files" type="file" name="answer_files" multiple class="form-control-file" accept=".txt,.md,.csv,.json,.jpg,.jpeg,.png,.bmp,.webp,text/plain,application/json,text/csv,image/*">
+            <small style="color:#6b7280;">可一次选择多文件/多图片，系统会按上传顺序合并识别后再解析题号答案。</small>
+        </div>
+        <div class="form-group">
+            <label for="id_import_ocr_engine">图片导入 OCR 引擎</label>
+            <select id="id_import_ocr_engine" name="import_ocr_engine" class="form-control" style="max-width:280px;">
+                <option value="auto">自动（百度 → Tesseract）</option>
+                <option value="baidu_handwriting">百度手写</option>
+                <option value="tesseract">Tesseract</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">导入到答案库</button>
+    </form>
+</div>
+
+<div class="panel-card" style="margin-bottom:14px;">
+    <div style="font-size:13px; color:#4b5563; margin-bottom:8px;">
+        <strong>题目提炼与答案库对照（推荐从这里核对）</strong>
+    </div>
+    <table class="table-clean" style="margin-bottom:0;">
+        <thead>
+            <tr>
+                <th>题号</th>
+                <th>提炼题型</th>
+                <th>题干预览</th>
+                <th>候选答案</th>
+                <th>答案库关联题目</th>
+                <th>答案库参考答案</th>
+                <th>分值</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in qa_rows %}
+            <tr>
+                <td>{{ row.qno }}</td>
+                <td>
+                    {% if row.draft %}
+                        {% if row.draft.QuestionType == 'objective' %}客观题{% else %}主观题{% endif %}
+                    {% elif row.answer_item %}
+                        {% if row.answer_item.AnswerType == 'objective' %}客观题{% else %}主观题{% endif %}
+                    {% else %}—
+                    {% endif %}
+                </td>
+                <td>{% if row.draft %}{{ row.draft.StemText|truncatechars:90 }}{% else %}<span style="color:#9ca3af;">—</span>{% endif %}</td>
+                <td>{% if row.draft %}{{ row.draft.ProposedAnswer|default:"—" }}{% else %}<span style="color:#9ca3af;">—</span>{% endif %}</td>
+                <td>
+                    {% if row.answer_item and row.answer_item.QuestionID %}
+                        {{ row.answer_item.QuestionID.Code|default:row.answer_item.QuestionID.Title }}
+                    {% else %}
+                        <span style="color:#9ca3af;">未关联</span>
+                    {% endif %}
+                </td>
+                <td>{% if row.answer_item %}{{ row.answer_item.ReferenceAnswer|default:"—" }}{% else %}<span style="color:#9ca3af;">—</span>{% endif %}</td>
+                <td>{% if row.answer_item %}{{ row.answer_item.Score }}{% else %}<span style="color:#9ca3af;">—</span>{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="7" style="color:#6b7280;">暂无提炼/答案条目数据</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="panel-card" style="margin-bottom:14px;">
+<h3 style="margin-top:0;">试卷图片（{{ pages|length }}）</h3>
+<table class="table-clean">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>缩略图</th>
+            <th>OCR状态</th>
+            <th>备注</th>
+            <th>上传时间</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for p in pages %}
+        <tr>
+            <td>{{ p.PaperID }}</td>
+            <td>
+                {% if p.Image %}
+                <a href="{{ p.Image.url }}" target="_blank"><img src="{{ p.Image.url }}" style="width:90px; max-height:72px; object-fit:cover; border:1px solid #e0e0ef; border-radius:4px;"></a>
+                {% else %}—{% endif %}
+            </td>
+            <td>{{ p.OcrStatus }}</td>
+            <td>{{ p.Description|default:"—" }}</td>
+            <td>{{ p.UploadedAt|date:"Y-m-d H:i" }}</td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="5">暂无图片</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<details class="panel-card" style="margin-bottom:12px;">
+    <summary style="cursor:pointer; font-weight:600;">查看自动提炼题目明细（{{ drafts|length }}）</summary>
+    <table class="table-clean" style="margin-top:10px;">
+    <thead>
+        <tr>
+            <th>题号</th>
+            <th>题型</th>
+            <th>题干预览</th>
+            <th>候选答案</th>
+            <th>置信度</th>
+            <th>状态</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for d in drafts %}
+        <tr>
+            <td>{{ d.QuestionNo }}</td>
+            <td>{% if d.QuestionType == 'objective' %}客观题{% else %}主观题{% endif %}</td>
+            <td>{{ d.StemText|truncatechars:120 }}</td>
+            <td>{{ d.ProposedAnswer|default:"—" }}</td>
+            <td>{{ d.Confidence }}</td>
+            <td>{{ d.Status }}</td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="6">暂无提炼结果</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</details>
+
+<details class="panel-card">
+    <summary style="cursor:pointer; font-weight:600;">查看答案库条目明细（{{ answer_items|length }}）</summary>
+<table class="table-clean" style="margin-top:10px;">
+    <thead>
+        <tr>
+            <th>题号</th>
+            <th>题型</th>
+            <th>关联题目</th>
+            <th>参考答案</th>
+            <th>分值</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for a in answer_items %}
+        <tr>
+            <td>{{ a.QuestionNo }}</td>
+            <td>{% if a.AnswerType == 'objective' %}客观题{% else %}主观题{% endif %}</td>
+            <td>{% if a.QuestionID %}{{ a.QuestionID.Code|default:a.QuestionID.Title }}{% else %}—{% endif %}</td>
+            <td>{{ a.ReferenceAnswer|default:"—" }}</td>
+            <td>{{ a.Score }}</td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="5">暂无答案条目</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</details>
+{% endblock %}
